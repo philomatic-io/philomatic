@@ -4,13 +4,14 @@
  * Row one wears the registry's tallies — how many forked this publication, how many follow
  * it. The status row says where the library stands against the registry: not published,
  * up to date, N unpublished changes (the same diff the publish box lists), or the registry
- * being newer — each pill the opener of the publishing section, so the standing and the act
- * share a glance. A fork's lineage chip and its propose opener sit beside, after a hairline.
+ * being newer — and the pill IS the opener of the publishing section ("publish options"),
+ * so the standing and the act share a glance. A fork's lineage chip and its propose opener
+ * sit beside, after a hairline.
  *
  * One hook, one answer object: every value the header shows comes from a single probe of the
  * selected track, re-run on the engine's epoch. There is no per-row cache to keep coherent.
  */
-import { CaretRight, GitFork, PaperPlaneTilt, UploadSimple, UsersThree } from '@phosphor-icons/react';
+import { CaretRight, GitFork, PaperPlaneTilt, UsersThree } from '@phosphor-icons/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useEngine } from '../engine-context';
 import { EMPTY_PAYLOAD, publicationDiff, type DiffPayload } from '../lib/publication-diff';
@@ -81,7 +82,7 @@ export function TrackCounters({ status }: { status: TrackStatus | undefined }) {
   if (status === undefined || status.state === 'unpublished') return null;
   return (
     <>
-      {status.forks !== undefined && status.forks > 0 && (
+      {status.forks !== undefined && (
         <span className="count-pill" title={`${status.forks} ${status.forks === 1 ? 'person has' : 'people have'} forked this publication`}>
           <GitFork size={12} /> {status.forks} fork{status.forks === 1 ? '' : 's'}
         </span>
@@ -126,12 +127,11 @@ export function TrackStatusRow({
   const state: SyncState = status?.state === 'ahead' && changes === 0 ? 'current' : (status?.state ?? 'unpublished');
   const label =
     state === 'ahead' && changes !== undefined ? `${changes} unpublished change${changes === 1 ? '' : 's'}` : LABEL[state];
-  const openerLabel = state === 'current' ? 'publishing' : state === 'unpublished' ? 'publish' : 'publish changes';
   const chip: ReactNode = (
     <button
       type="button"
       className={`status-pill sync ${state}${open === 'publish' ? ' on' : ''}`}
-      title={`${TITLE[state]} — open publishing`}
+      title={`publish options — ${TITLE[state]}`}
       onClick={() => onToggle('publish')}
     >
       <span className="status-dot" />
@@ -142,9 +142,6 @@ export function TrackStatusRow({
   return (
     <div className="track-chips">
       {chip}
-      <button className={open === 'publish' ? 'pub-head-btn on' : 'pub-head-btn'} title="open publishing — the public copy, the registry, the community" onClick={() => onToggle('publish')}>
-        <UploadSimple size={12} /> {openerLabel}
-      </button>
       {origin !== undefined && (
         <ForkChip key={origin.trackId} origin={origin} divider>
           {origin.url !== undefined && (
