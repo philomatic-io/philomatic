@@ -416,8 +416,7 @@ export function Detail({
             </button>
           </span>
           {track.origin !== undefined && (
-            <span className="track-chip-pair">
-              <ForkChip origin={track.origin} />
+            <ForkChip origin={track.origin}>
               {track.origin.url !== undefined && (
                 <button
                   className={pubMode === 'propose' ? 'pub-head-btn on' : 'pub-head-btn'}
@@ -427,7 +426,7 @@ export function Detail({
                   <PaperPlaneTilt size={11} /> propose
                 </button>
               )}
-            </span>
+            </ForkChip>
           )}
         </div>
       )}
