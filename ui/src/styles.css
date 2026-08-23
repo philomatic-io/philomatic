@@ -5145,6 +5145,10 @@ a.pub-brand:hover {
 .fork-chip:hover {
   border-color: var(--muted);
 }
+.fork-chip.gone {
+  color: var(--faint);
+  border-style: dashed;
+}
 
 /* Follow, on the public track page. */
 .pub-follow {
