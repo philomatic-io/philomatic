@@ -148,8 +148,10 @@ describe.runIf(uiSmokeReady())('lifecycle fork identity (T-S3)', () => {
     expect(own.bundle!.payload.sources.map((s) => s.title)).toContain('My Extra');
     const upstream = await registryEntryOf(stack, trackId);
     expect(upstream.meta?.contentHash).toBe(v1.publication.contentHash);
-    // And the box now speaks for a track that IS on the registry — its own.
+    // And the box now speaks for a track that IS on the registry — its own: the public link
+    // names the alias, never the track it was forked from.
     await expect.poll(async () => await page.locator('.publish-live').count(), { timeout: 15000 }).toBe(1);
+    await expect.poll(async () => await page.locator('.publish-actions a', { hasText: 'Open public page' }).getAttribute('href').catch(() => ''), { timeout: 15000 }).toContain('/t/syl_logic-101-my-version');
     await browser.close();
   }, 120000);
 
