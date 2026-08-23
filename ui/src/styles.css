@@ -5145,11 +5145,8 @@ a.pub-brand:hover {
   font-size: 0.66rem;
   line-height: 1.2;
 }
-.gut-rel.after .gut-arrow {
+.gut-arrow {
   color: var(--accent-soft);
-}
-.gut-rel.before .gut-arrow {
-  color: var(--k-concept);
 }
 .gut-n {
   font-variant-numeric: tabular-nums;
