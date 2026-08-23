@@ -5,7 +5,7 @@ import { currentBackend, serverBase } from '../../lib/backend-pref';
 import { unavailable } from '../../lib/capabilities';
 import { hostedIdentity, signInHere, type HostedIdentity } from '../../lib/hosted';
 import { communityOf, setCommunity } from '../../lib/community';
-import { proposeUpstream } from '../../lib/propose-upstream';
+import { diffUpstream, proposeUpstream, type UpstreamDiff } from '../../lib/propose-upstream';
 import { VisibilitySwitch } from '../../components/VisibilitySwitch';
 import { TrackCommunity } from './TrackCommunity';
 
@@ -53,23 +53,12 @@ export function TrackPublishing({
    *  refused, so the box offers what can work (your own version) instead of the refusal. */
   const [foreign, setForeign] = useState<boolean | undefined>();
 
-  // The section closes on a click anywhere outside it — the header buttons that open it are
-  // exempt, or opening and closing would race on the same click.
-  const rootRef = useRef<HTMLDivElement>(null);
   // It sits directly under the frozen header, so bringing it into view is scrolling the pane
   // to its top — `scrollIntoView` would tuck it under the sticky bar.
+  const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     rootRef.current?.closest('.pane.detail')?.scrollTo({ top: 0, behavior: 'smooth' });
   }, [mode]);
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Element | null;
-      if (target === null || rootRef.current?.contains(target) === true || target.closest('.pub-head-btn') !== null) return;
-      onClose();
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [onClose]);
 
   // CAN this page publish? The in-browser engine can — same-origin, with the session cookie —
   // whenever the page was served by a registry. The old gate asked only which BACKEND
@@ -155,6 +144,23 @@ export function TrackPublishing({
     };
   }, [originHere, originId, epochNudge]);
 
+  // The proposal, previewed: the same diff the send will use, so what the list shows is what
+  // goes — and what it cannot carry is said here, before the press, not discovered after.
+  const [preview, setPreview] = useState<UpstreamDiff | { error: string } | undefined>();
+  useEffect(() => {
+    if (mode !== 'propose' || originUrl === undefined) {
+      setPreview(undefined);
+      return;
+    }
+    let live = true;
+    void diffUpstream(client, track.id)
+      .then((d) => live && setPreview(d))
+      .catch((e: unknown) => live && setPreview({ error: e instanceof Error ? e.message : String(e) }));
+    return () => {
+      live = false;
+    };
+  }, [client, track.id, mode, originUrl, epochNudge]);
+
   const [proposing, setProposing] = useState(false);
   const doPropose = async () => {
     setProposing(true);
@@ -165,6 +171,7 @@ export function TrackPublishing({
           ? 'Nothing to propose — upstream already has everything your fork adds'
           : `Proposed ${r.sent} addition${r.sent === 1 ? '' : 's'} ✓ — waiting on the owner${r.alreadyPending > 0 ? ` (${r.alreadyPending} already pending)` : ''}${r.skipped > 0 ? `; ${r.skipped} question${r.skipped === 1 ? '' : 's'} skipped (anchored only to your own new material)` : ''}`,
       );
+      setEpochNudge((n) => n + 1);
     } catch (e) {
       notify(e instanceof Error ? e.message : String(e));
     } finally {
@@ -333,14 +340,56 @@ export function TrackPublishing({
           {/* The pull-request half: my fork's ADDITIONS go back as mailbox
               contributions — proposed, attributed, accepted piecewise by the owner. Never a
               push; the inbox is the merge tool. */}
-          <button className="link-btn" disabled={proposing} onClick={() => void doPropose()}>
+          <button
+            className="link-btn"
+            disabled={proposing || (preview !== undefined && 'fresh' in preview && preview.fresh.length === 0)}
+            onClick={() => void doPropose()}
+          >
             {proposing ? 'Proposing…' : 'Propose my additions'}
           </button>
         </span>
-        <p className="settings-meta upstream-note">
-          Proposing sends what your fork adds — new readings and questions — to the owner's inbox. Edits to
-          what upstream already has do not travel; nothing changes their track until they accept.
-        </p>
+        {preview === undefined ? (
+          <p className="settings-meta upstream-note">Comparing with upstream…</p>
+        ) : 'error' in preview ? (
+          <p className="settings-meta upstream-note">{preview.error}</p>
+        ) : (
+          <div className="propose-preview upstream-note">
+            {preview.fresh.length === 0 ? (
+              <p className="settings-meta">
+                Nothing new to propose
+                {preview.alreadyPending > 0 ? ` — ${preview.alreadyPending} already waiting on the owner` : ' — upstream has everything your fork adds'}.
+              </p>
+            ) : (
+              <>
+                <div className="propose-preview-head">
+                  Goes to the owner's inbox · {preview.fresh.length}
+                  {preview.alreadyPending > 0 ? ` (+${preview.alreadyPending} already waiting)` : ''}
+                </div>
+                <ul>
+                  {preview.fresh.map((i) => (
+                    <li key={`${i.kind}:${i.url ?? i.text}`}>
+                      <span className="propose-kind">{i.kind === 'source' ? 'reading' : 'question'}</span> {i.text}
+                      {i.aboutTitle !== undefined && <em> — {i.kind === 'question' ? 'on' : 'about'} {i.aboutTitle}</em>}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {preview.skipped + preview.edits + preview.removals > 0 && (
+              <p className="settings-meta propose-wont">
+                Stays here — a proposal only adds:{' '}
+                {[
+                  preview.edits > 0 ? `${preview.edits} edit${preview.edits === 1 ? '' : 's'} to readings upstream already has` : undefined,
+                  preview.removals > 0 ? `${preview.removals} reading${preview.removals === 1 ? '' : 's'} you removed` : undefined,
+                  preview.skipped > 0 ? `${preview.skipped} question${preview.skipped === 1 ? '' : 's'} anchored only to your own new material` : undefined,
+                ]
+                  .filter((s) => s !== undefined)
+                  .join(' · ')}
+                .
+              </p>
+            )}
+          </div>
+        )}
       </div>,
     );
   }

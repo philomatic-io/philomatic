@@ -122,8 +122,11 @@ describe.runIf(uiSmokeReady())('lifecycle fork identity (T-S3)', () => {
     expect(await page.locator('.publish-push').count(), 'no push button on a track that is not yours on the registry').toBe(0);
     expect(await page.locator('.publish-own-title').inputValue()).toBe('Logic 101 (my version)');
 
-    // A click outside the section collapses it; the header opens it again.
+    // The header button toggles: a second press collapses, a third opens again — and a click
+    // elsewhere in the rail leaves it be.
     await page.locator('h2', { hasText: 'Logic 101' }).click();
+    expect(await page.locator('.publishing-section').count()).toBe(1);
+    await page.locator('.pub-head-btn', { hasText: 'publish' }).click();
     await expect.poll(async () => await page.locator('.publishing-section').count(), { timeout: 5000 }).toBe(0);
     await page.locator('.pub-head-btn', { hasText: 'publish' }).click();
     await expect.poll(async () => await box.count(), { timeout: 15000 }).toBe(1);
@@ -200,15 +203,16 @@ describe.runIf(uiSmokeReady())('lifecycle fork identity (T-S3)', () => {
     // The declined question stays LOCAL only — one copy in the fork, none upstream.
     expect(stuGraph.questions.filter((q) => q.text.includes('soundness'))).toHaveLength(1);
 
-    // A second propose sends NOTHING — upstream has the source, the question is pending-free
-    // but already-declined content is the member's to keep, not to re-mail automatically.
+    // The next proposal's preview: upstream has the source, so it drops out; the declined
+    // question is the member's to keep — and theirs to offer again, since a resolved record
+    // leaves the pending set. Nothing is sent here.
     {
       const { browser, page } = await openWorkbench(stack, stu);
       await page.locator('.item', { hasText: 'Logic 101' }).first().click();
       await page.locator('.pub-head-btn', { hasText: 'propose' }).click();
       await expect.poll(async () => await page.locator('.upstream-row').count(), { timeout: 15000 }).toBe(1);
-      await page.locator('.upstream-actions button', { hasText: 'Propose my additions' }).click();
-      await page.waitForTimeout(1500);
+      await expect.poll(async () => await page.locator('.propose-preview').innerText().catch(() => ''), { timeout: 15000 }).toContain('soundness');
+      expect(await page.locator('.propose-preview').innerText(), 'the accepted source is not offered again').not.toContain('My Addition');
       await browser.close();
     }
     const after = await mailboxOf(prof, trackId);

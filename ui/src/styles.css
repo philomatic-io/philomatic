@@ -4991,6 +4991,40 @@ a.pub-brand:hover {
   flex-basis: 100%;
   margin: 0;
 }
+/* What Propose would send, listed before the press — and what it cannot carry. */
+.propose-preview {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.propose-preview-head {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin: 0.3rem 0 0.25rem;
+}
+.propose-preview ul {
+  margin: 0 0 0.4rem;
+  padding-left: 1.1rem;
+}
+.propose-preview li {
+  margin: 0.15rem 0;
+  color: var(--text);
+}
+.propose-kind {
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin-right: 0.2rem;
+}
+.propose-preview li em {
+  color: var(--muted);
+  font-style: normal;
+}
+.propose-wont {
+  margin: 0.2rem 0 0;
+}
 .publishing-section {
   margin-bottom: 1rem;
 }

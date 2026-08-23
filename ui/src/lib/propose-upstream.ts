@@ -24,7 +24,7 @@ interface CanonAll {
   edges: { srcId: string; dstId: string; srcType: string; dstType: string; type: string }[];
 }
 interface UpstreamPayload {
-  sources: { id: string; title: string }[];
+  sources: { id: string; title: string; author?: string }[];
   concepts: { id: string; name: string }[];
   questions: { id: string; text: string }[];
 }
@@ -96,11 +96,40 @@ export function forkAdditions(all: CanonAll, trackId: string, upstream: Upstream
   return { items, skipped };
 }
 
-/** The whole gesture: diff against upstream-current, drop what I already have pending, send. */
-export async function proposeUpstream(
-  client: EngineClient,
-  trackRef: string,
-): Promise<{ sent: number; alreadyPending: number; skipped: number; nothing: boolean }> {
+/** What my fork changed that a proposal CANNOT carry: edits to readings upstream already has
+ *  (title or author differ) and readings I dropped from the track. Counted so the preview can
+ *  say so, rather than letting a typo fix vanish in silence. */
+export function forkOmissions(all: CanonAll, trackId: string, upstream: UpstreamPayload): { edits: number; removals: number } {
+  const myMembers = new Set(all.edges.filter((e) => e.type === 'INCLUDES' && e.srcId === trackId && e.dstType === 'source').map((e) => e.dstId));
+  let edits = 0;
+  let removals = 0;
+  for (const up of upstream.sources) {
+    if (!myMembers.has(up.id)) {
+      removals++;
+      continue;
+    }
+    const mine = all.sources.find((s) => s.id === up.id);
+    if (mine === undefined) continue;
+    if (mine.title !== up.title || (up.author !== undefined && mine.author !== undefined && mine.author !== up.author)) edits++;
+  }
+  return { edits, removals };
+}
+
+/** The proposal as it would be sent — the preview and the act read the same diff. */
+export interface UpstreamDiff {
+  registryTrackId: string;
+  /** Everything my fork adds that upstream lacks. */
+  items: ProposedItem[];
+  /** …minus what is already waiting in the owner's mailbox from me. */
+  fresh: ProposedItem[];
+  alreadyPending: number;
+  skipped: number;
+  edits: number;
+  removals: number;
+}
+
+/** Diff against upstream-current and drop what I already have pending — no send. */
+export async function diffUpstream(client: EngineClient, trackRef: string): Promise<UpstreamDiff> {
   const all = (await client.exportAll()) as CanonAll;
   const track = all.tracks.find((t) => t.id === trackRef || t.title === trackRef);
   const origin = track?.origin;
@@ -113,15 +142,24 @@ export async function proposeUpstream(
   const upstream = ((await upRes.json()) as { payload: UpstreamPayload; publication: { trackId: string } });
 
   const { items, skipped } = forkAdditions(all, track.id, upstream.payload);
+  const { edits, removals } = forkOmissions(all, track.id, upstream.payload);
   // What I already have waiting drops out — proposing twice must not double the mail.
   const mineRes = await fetch(`/t/${encodeURIComponent(upstream.publication.trackId)}/contributions`, { headers: { accept: 'application/json' } });
   const mine = mineRes.ok ? ((await mineRes.json()) as { contributions: { title?: string; text: string; url?: string }[] }).contributions : [];
   const pendingKeys = new Set(mine.map((m) => m.url ?? m.title ?? m.text));
   const fresh = items.filter((i) => !pendingKeys.has(i.url ?? i.title ?? i.text));
+  return { registryTrackId: upstream.publication.trackId, items, fresh, alreadyPending: items.length - fresh.length, skipped, edits, removals };
+}
 
+/** The whole gesture: the diff above, then send what is fresh. */
+export async function proposeUpstream(
+  client: EngineClient,
+  trackRef: string,
+): Promise<{ sent: number; alreadyPending: number; skipped: number; nothing: boolean }> {
+  const { registryTrackId, items, fresh, alreadyPending, skipped } = await diffUpstream(client, trackRef);
   let sent = 0;
   for (const item of fresh) {
-    const r = await fetch(`/t/${encodeURIComponent(upstream.publication.trackId)}/contributions`, {
+    const r = await fetch(`/t/${encodeURIComponent(registryTrackId)}/contributions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(item),
@@ -132,5 +170,5 @@ export async function proposeUpstream(
     }
     sent++;
   }
-  return { sent, alreadyPending: items.length - fresh.length, skipped, nothing: items.length === 0 && skipped === 0 };
+  return { sent, alreadyPending, skipped, nothing: items.length === 0 && skipped === 0 };
 }
