@@ -6,12 +6,13 @@
  * exhaustively, and everything comes back as a lib/reorder `Plan`, whose inverse is the whole
  * gesture rather than one edge of it.
  *
- * The model: reading order is a PARTIAL ORDER, not a chain. In a
- * partial order a source doesn't OWN a location — its position is derived from its relations.
- * So a drop ASSERTS relations (additively, one labeled strip = one meaning), badges RETRACT
- * them (planCutPrecedes), and nothing ever rewrites the whole ordering. A drop that would
- * contradict existing order is not resolved here — the engine's per-context cycle guard
- * refuses it at the seam, and the caller's toast names the conflict.
+ * The model: a drop MOVES. The strip's label states the resulting relation ("reads after
+ * ‘A’"), and the move retracts the dragged source's other in-track ordering first — the
+ * additive era made changing an order a hunt for the right badge × to cut before the drag
+ * would take (planPlace has the full rules: in-context only, the hole bridged, one plan).
+ * Context-free PRECEDES edges are the source page's to manage; a drop that would contradict
+ * one is not resolved here — the engine's per-context cycle guard refuses it at the seam,
+ * and the caller's toast names the conflict.
  *
  * Standing rulings that carry over:
  *  - A source dragged out of a concept group KEEPS its concepts — drags are additive;
@@ -21,8 +22,10 @@
  * Retired with the chain (deliberately): "order only against an ordered neighbour". A
  * pairwise edge PLACES both its ends — dropping "after A" when A was unordered simply makes
  * A part of the order too, which is what the labeled strip says it does.
+ * Retired with the additive model (deliberately): per-row order badges and their ×s — the
+ * move IS the correction, so the affordance the badges existed for is the drag itself.
  */
-import { merge, planAbout, planAdd, planPair, type Plan, type TrackOrder } from './reorder';
+import { merge, planAbout, planAdd, planPlace, type Plan, type TrackOrder } from './reorder';
 
 export type DragItem =
   /** `from` matters: with a member also listed under its concepts, the same source id can be
@@ -93,12 +96,15 @@ export function resolveDrop(item: DragItem, target: DropTarget, ctx: DropContext
 
   if (target.kind === 'source-row') return empty; // sources order via gap strips, not rows
 
-  // ── a source onto a gap strip: ASSERT the strip's pair(s), additively ─────────────────
-  const pairs: { srcId: string; dstId: string }[] = [];
-  if (target.aboveId !== undefined && target.aboveId !== item.id) pairs.push({ srcId: target.aboveId, dstId: item.id });
-  if (target.belowId !== undefined && target.belowId !== item.id) pairs.push({ srcId: item.id, dstId: target.belowId });
-  if (pairs.length === 0) return empty;
-  const ordering = planPair(ctx.track, pairs);
+  // ── a source onto a gap strip: MOVE it there ──────────────────────────────────────────
+  if (target.aboveId === undefined && target.belowId === undefined) return empty;
+  if (target.aboveId === item.id || target.belowId === item.id) {
+    // A self-sided gap: the other side, if any, is still a statement; alone it is nothing.
+    const other = { ...(target.aboveId !== undefined && target.aboveId !== item.id ? { aboveId: target.aboveId } : {}), ...(target.belowId !== undefined && target.belowId !== item.id ? { belowId: target.belowId } : {}) };
+    if (other.aboveId === undefined && other.belowId === undefined) return empty;
+    return resolveDrop(item, { kind: 'gap', ...other }, ctx);
+  }
+  const ordering = planPlace(ctx.track, item.id, target);
 
   // A non-member dropped on a LABELED strip joins the track AND takes the strip's meaning —
   // one deliberate gesture, one undo. (The "adding is not placing" ruling was

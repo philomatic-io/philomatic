@@ -29,7 +29,6 @@ export function SourceRow({
   drag,
   chipDragStart,
   dropTargets,
-  orderBadges,
 }: {
   source: SourceView;
   ties: { id: string; name: string }[];
@@ -62,11 +61,6 @@ export function SourceRow({
   /** Drop wiring: `kind` = what's in flight; chips take SOURCE drags (anchor the
    *  dragged source to that concept), the row takes CONCEPT drags (tag this source). */
   dropTargets?: { kind?: 'source' | 'concept'; onConcept: (conceptId: string) => void; onRow: () => void };
-  /** The relation marks: each of this row's READS-BEFORE
-   *  relations as `↓②` in the gutter under the row's own number — one mark per edge, on the
-   *  predecessor only, aligned with the circles it references. × (hover) cuts that relation.
-   *  Edit mode only (passed only there). */
-  orderBadges?: { key: string; n?: number; title: string; onCut: () => void }[];
 }) {
   const editing = drag !== undefined;
   // The cursor carries the source's FILLED modality icon at document-ghost size (14) — an offscreen proxy the browser snapshots on dragstart; the translucent
@@ -137,7 +131,7 @@ export function SourceRow({
           )}
         </span>
         {source.author !== undefined && <span className="rail-topic-author">{shortAuthors(source.author)}</span>}
-        {(ties.length > 0 || openQuestions > 0 || snippets > 0 || (orderBadges?.length ?? 0) > 0) && (
+        {(ties.length > 0 || openQuestions > 0 || snippets > 0) && (
           <div className="rail-topic-chips">
             {ties.map((t) => {
               // Edit mode: a chip DRAGS as its concept (drop on another row → ABOUT)
@@ -182,31 +176,6 @@ export function SourceRow({
             {snippets > 0 && (
               <span className="rail-count s" title={`${snippets} snippet${snippets === 1 ? '' : 's'}`}>
                 <span style={{ color: 'var(--k-snippet)' }}><Icon name="snippet" size={13} /></span> {snippets}
-              </span>
-            )}
-            {/* The ORDER chips ride the same line, pushed to the far right:
-                ↓2 = this reads before step 2; × (hover) cuts that relation. */}
-            {orderBadges !== undefined && orderBadges.length > 0 && (
-              <span className="order-chips">
-                {orderBadges.map((b) => (
-                  <span
-                    key={b.key}
-                    className="gut-rel"
-                    title={`reads before “${b.title}”${b.n === undefined ? ' (not on this track any more)' : ''} — × removes this relation`}
-                  >
-                    <span className="gut-arrow">↓</span>
-                    <span className="gut-n">{b.n ?? '·'}</span>
-                    <button
-                      className="gut-x"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        b.onCut();
-                      }}
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
               </span>
             )}
           </div>

@@ -38,7 +38,7 @@ async function stack() {
   await post('/link', { srcType: 'source', srcId: idOf('Beta'), type: 'PRECEDES', dstType: 'source', dstId: idOf('Gamma') });
   const edges = async () => {
     const g = (await (await fetch(`${app}/graph`)).json()) as { edges: { srcId: string; dstId: string; type: string }[] };
-    return g.edges.filter((e) => e.type === 'PRECEDES').map((e) => `${e.srcId}>${e.dstId}`).sort();
+    return g.edges.filter((e) => e.type === 'PRECEDES').map((e) => `${e.srcId}>${e.dstId}${(e as { trackContextId?: string }).trackContextId !== undefined ? ':ctx' : ''}`).sort();
   };
   const abouts = async (sid: string) => {
     const g = (await (await fetch(`${app}/graph`)).json()) as { edges: { srcId: string; type: string }[] };
@@ -62,7 +62,7 @@ async function openEditing(app: string) {
 }
 
 describe.runIf(uiSmokeReady())('drag gestures (DR-S5)', () => {
-  it('gap strips: additive pairwise drops, folding hints, no-nav, one-undo', async () => {
+  it('gap strips: an untouched source drops in cleanly, folding hints, no-nav, one-undo', async () => {
     const { app, idOf, edges } = await stack();
     const { b, page } = await openEditing(app);
     const before = await edges();
@@ -84,15 +84,16 @@ describe.runIf(uiSmokeReady())('drag gestures (DR-S5)', () => {
     await page.waitForTimeout(200);
     expect(await page.locator('.detail .gap-strip.off').count(), 'inert strips never render').toBe(0);
 
-    // Drop on the first live strip; exactly the strip's edges land, additively.
+    // Drop on the first live strip; a source with no relations has nothing to move, so
+    // exactly the strip's edges land and everything else stands.
     const strip = page.locator('.detail .gap-strip').first();
     await strip.dispatchEvent('dragover', { dataTransfer: dt });
     await strip.dispatchEvent('drop', { dataTransfer: dt });
     await row.dispatchEvent('dragend', { dataTransfer: dt });
     await page.waitForTimeout(600);
     const after = await edges();
-    expect(after.length, 'drop asserted, nothing retracted').toBeGreaterThan(before.length);
-    expect(before.every((e) => after.includes(e)), 'additive: old pairs survive').toBe(true);
+    expect(after.length, 'the drop asserted; nothing to retract').toBeGreaterThan(before.length);
+    expect(before.every((e) => after.includes(e)), 'old pairs survive an untouched drop').toBe(true);
     expect(after.some((e) => e.includes(idOf('Loose'))), 'the dragged source gained the relation').toBe(true);
 
     // ONE Ctrl+Z reverts the whole gesture.
@@ -102,23 +103,37 @@ describe.runIf(uiSmokeReady())('drag gestures (DR-S5)', () => {
     await b.close();
   }, 120000);
 
-  it('order chips cut AS STORED (global and in-context), with undo round-trip', async () => {
-    const { app, edges } = await stack();
+  it('a drop MOVES: the old in-track relation goes with the drag, the every-track one stays, one undo', async () => {
+    const { app, idOf, edges } = await stack();
     const { b, page } = await openEditing(app);
-    const before = await edges();
+    const before = await edges(); // Alpha>Beta in-context, Beta>Gamma every-track
 
-    // Beta wears a ↓ chip for its GLOBAL pair (Beta>Gamma, no context) — the shape that
-    // that makes a stored-shape-blind delete miss while the toast celebrates.
+    // No order chips anywhere any more — the move IS the correction, so the affordance the
+    // chips existed for (find the right × before your drag will take) is the drag itself.
+    expect(await page.locator('.order-chips, .gut-rel').count()).toBe(0);
+
     const beta = page.locator('.detail .rail-topic-source', { hasText: 'Beta Book' }).first();
-    await beta.locator('.gut-rel').first().hover();
-    await beta.locator('.gut-x').first().click();
+    const dt = await page.evaluateHandle(() => new DataTransfer());
+    await beta.dispatchEvent('dragstart', { dataTransfer: dt });
+    await page.waitForTimeout(150);
+    const hint = page.locator('.detail .gap-hint.live').first();
+    await hint.dispatchEvent('dragover', { dataTransfer: dt });
+    await page.waitForTimeout(200);
+    const strip = page.locator('.detail .gap-strip').first();
+    await strip.dispatchEvent('dragover', { dataTransfer: dt });
+    await strip.dispatchEvent('drop', { dataTransfer: dt });
+    await beta.dispatchEvent('dragend', { dataTransfer: dt });
     await page.waitForTimeout(600);
-    const cut = await edges();
-    expect(cut.length, 'the × actually removed one pair').toBe(before.length - 1);
 
+    const after = await edges();
+    expect(after, 'the drop wrote a move').not.toEqual(before);
+    expect(after.includes(`${idOf('Alpha')}>${idOf('Beta')}:ctx`), 'the old in-track relation went with the move — no chip hunt first').toBe(false);
+    expect(after.includes(`${idOf('Beta')}>${idOf('Gamma')}`), 'the every-track relation stays — the source page manages those').toBe(true);
+
+    // ONE Ctrl+Z restores the exact prior order, retractions and all.
     await page.keyboard.press('Control+z');
     await page.waitForTimeout(600);
-    expect(await edges(), 'undo restores the pair in its stored shape').toEqual(before);
+    expect(await edges()).toEqual(before);
     await b.close();
   }, 120000);
 

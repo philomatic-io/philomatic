@@ -5617,49 +5617,6 @@ a.pub-brand:hover {
   color: color-mix(in srgb, var(--muted) 45%, transparent);
   cursor: default;
 }
-/* Reads-before marks in the GUTTER, worn as
-   one PILL each — ↓ arrow, the partner's number, and the × all inside the chip. The × keeps
-   its space and shows on hover, so the pill never changes size. */
-.order-chips {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-.gut-rel {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  border: 1.5px solid var(--line-strong);
-  background-clip: padding-box;
-  border-radius: 999px;
-  padding: 0.06rem 0.14rem 0.06rem 0.34rem;
-  color: var(--muted);
-  font-size: 0.66rem;
-  line-height: 1.2;
-}
-.gut-arrow {
-  opacity: 0.7;
-}
-.gut-n {
-  font-variant-numeric: tabular-nums;
-}
-.gut-x {
-  background: none;
-  border: none;
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 0.75rem;
-  line-height: 1;
-  padding: 0 0.16rem;
-  visibility: hidden;
-}
-.gut-rel:hover .gut-x {
-  visibility: visible;
-}
-.gut-x:hover {
-  color: var(--k-question);
-}
 
 /* Edit mode: the row is a drag handle, not a link. */
 .rail-topic-source.editing {

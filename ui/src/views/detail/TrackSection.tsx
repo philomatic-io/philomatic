@@ -1,7 +1,7 @@
 import { Icon } from '../../components/Icon';
 import { useAction, useEngine } from '../../engine-context';
 import { relationEdge } from '../../lib/concepts';
-import { applyPlan, invert, isEmpty, planCutPrecedes, planRemove, planUntieConcept } from '../../lib/reorder';
+import { applyPlan, invert, isEmpty, planRemove, planUntieConcept } from '../../lib/reorder';
 import { resolveDrop, wouldCycle, type DragItem, type DropTarget } from '../../lib/drag';
 import { trackViewModel, type TrackViewModel } from '../../lib/topics';
 import { ConnectionAdd } from './Connections';
@@ -217,46 +217,10 @@ export function TrackSection({
       try {
         await applyPlan(client, plan);
       } catch {
-        throw new Error('That ordering would loop back on itself — remove one of the source’s existing relations first (its circles in edit mode)');
+        throw new Error('That ordering is pinned from outside this track — an every-track relation on the source page holds it; cut it there first');
       }
       return { label: 'arrange sources', invert: () => applyPlan(client, invert(plan)) };
     }, label);
-  };
-  /** The relation circles' ×: cut exactly one in-context PRECEDES edge, undoably.
-   *  This is the toast's promised fix for a loop refusal, and the only remover of accidental
-   *  or multi-relations — drops assert, badges retract. */
-  const cutPrecedes = (srcId: string, dstId: string) => {
-    const plan = planCutPrecedes({ ...track, precedes: track.precedes ?? [] }, srcId, dstId);
-    if (isEmpty(plan)) return;
-    // When the cut takes a source's LAST ordering it goes unordered and SINKS to the end of
-    // its group (the standing sort rule) — say so, or the move reads as removal (it
-    // report: "it removes the source from the track view").
-    const remaining = (track.precedes ?? []).filter((p) => !(p.srcId === srcId && p.dstId === dstId));
-    const sank = [srcId, dstId]
-      .filter((id) => !remaining.some((p) => p.srcId === id || p.dstId === id))
-      .map((id) => `“${titleOf(id)}”`);
-    const note = sank.length > 0 ? ` — ${sank.join(' and ')} now unordered (sorts to the end of its group)` : '';
-    void act(async () => {
-      await applyPlan(client, plan);
-      return { label: 'remove ordering', invert: () => applyPlan(client, invert(plan)) };
-    }, `“${titleOf(dstId)}” no longer reads after “${titleOf(srcId)}” ✓${note}`);
-  };
-  /** One badge per DIRECT edge touching the row: `(n→)` = reads after step n,
-   *  `(→n)` = reads before step n. Numbers are the page's own (`numberOf`, unique). */
-  type OrderBadge = { key: string; n?: number; title: string; onCut: () => void };
-  /** ONE mark per relation, on the PREDECESSOR only (both-ends badges
-   *  doubled every fact) — `↓②` in the gutter under row 1's own circle reads "1 comes before
-   *  2", aligned with the numbers it references. Deduped by partner (a library can hold the
-   *  same pair twice from older write paths; one × cuts them all), lowest number first,
-   *  stale partners (not on the track — no number) last. */
-  const orderBadgesOf = (sid: string): OrderBadge[] => {
-    const byPartner = new Map<string, OrderBadge>();
-    for (const p of track.precedes ?? []) {
-      if (p.srcId !== sid || p.dstId === sid || byPartner.has(p.dstId)) continue;
-      const n = vm.numberOf[p.dstId];
-      byPartner.set(p.dstId, { key: p.dstId, ...(n !== undefined ? { n } : {}), title: titleOf(p.dstId), onCut: () => cutPrecedes(p.srcId, p.dstId) });
-    }
-    return [...byPartner.values()].sort((a, b) => (a.n ?? Infinity) - (b.n ?? Infinity) || a.title.localeCompare(b.title));
   };
   const dragCtx: GapDragCtx | undefined = editing
     ? {
@@ -274,7 +238,10 @@ export function TrackSection({
           if (dragItem === undefined) return false;
           const plan = planFor(dragItem, target);
           if (isEmpty(plan)) return false;
-          const pre = track.precedes ?? [];
+          // A move retracts before it asserts, so cycles are judged against what REMAINS —
+          // the edges the plan itself removes cannot pin the source to its old place.
+          const cut = new Set(plan.unlink.filter((e) => e.type === 'PRECEDES').map((e) => `${e.srcId}>${e.dstId}`));
+          const pre = (track.precedes ?? []).filter((p) => !cut.has(`${p.srcId}>${p.dstId}`));
           return !plan.link.some((e) => e.type === 'PRECEDES' && wouldCycle(pre, e.srcId, e.dstId));
         },
       }
@@ -417,7 +384,6 @@ export function TrackSection({
                         drag={dragCtx ? { onStart: () => dragCtx.start(e.source.id, 'spine'), onEnd: dragCtx.end } : undefined}
                         chipDragStart={dragCtx ? (cid) => dragCtx.startConcept(cid) : undefined}
                         dropTargets={dragCtx ? { kind: dragCtx.dragKind, onConcept: (cid) => dragCtx.drop({ kind: 'concept', id: cid }), onRow: () => dragCtx.drop({ kind: 'source-row', id: e.source.id }) } : undefined}
-                        orderBadges={editing ? orderBadgesOf(e.source.id) : undefined}
                       />
                       {canManage && (
                         <div className="uncat-file-slot">
@@ -457,7 +423,6 @@ export function TrackSection({
               sourceMeta={sourceMeta}
               numberOf={numberOf}
               dragCtx={dragCtx}
-              orderBadgesOf={editing ? orderBadgesOf : undefined}
             />
           </Fragment>
         ),
