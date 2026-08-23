@@ -56,6 +56,11 @@ export function TrackPublishing({
   // The section closes on a click anywhere outside it — the header buttons that open it are
   // exempt, or opening and closing would race on the same click.
   const rootRef = useRef<HTMLDivElement>(null);
+  // It sits directly under the frozen header, so bringing it into view is scrolling the pane
+  // to its top — `scrollIntoView` would tuck it under the sticky bar.
+  useEffect(() => {
+    rootRef.current?.closest('.pane.detail')?.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [mode]);
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       const target = e.target as Element | null;

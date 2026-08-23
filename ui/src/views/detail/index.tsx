@@ -430,6 +430,9 @@ export function Detail({
       {item.staged === true && <StagedBanner id={item.id} title={item.title} />}
       </StagedFrame>
 
+      {/* Directly under the header that opened it, so the press and the panel share a glance. */}
+      {track && pubMode !== undefined && <TrackPublishing track={track} mode={pubMode} onClose={closePub} />}
+
       {source && <SourceBody source={source} snapshot={snapshot} onNavigate={onNavigate} />}
       {/* Same-kind framework links: appears exactly when an active framework
           declares relations for this kind — the visible half of turning a framework ON. */}
@@ -531,8 +534,6 @@ export function Detail({
         addLabelByKind={snippet !== undefined ? { snippet: 'add snippet relation' } : undefined}
         bodyByKind={ownSnippets.length > 0 ? { snippet: <SourceSnippets snippets={ownSnippets} onNavigate={onNavigate} /> } : undefined}
       />
-
-      {track && pubMode !== undefined && <TrackPublishing track={track} mode={pubMode} onClose={closePub} />}
 
       {/* An action this engine cannot do says so BEFORE it is clicked: disabled,
           with the reason as its tooltip and a marker so it reads as a property of the engine
