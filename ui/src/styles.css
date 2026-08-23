@@ -5119,6 +5119,57 @@ a.pub-brand:hover {
 .publishing-section {
   margin-bottom: 1rem;
 }
+/* A row's ORDER LEDGER (edit mode): hidden until the row is hovered, so the spine stays a
+   reading list and the relations appear where the hand already is. */
+.order-chips {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.rail-topic-source:hover .order-chips,
+.order-chips:focus-within {
+  opacity: 1;
+}
+.gut-rel {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1.5px solid var(--line-strong);
+  background-clip: padding-box;
+  border-radius: 999px;
+  padding: 0.06rem 0.14rem 0.06rem 0.34rem;
+  color: var(--muted);
+  font-size: 0.66rem;
+  line-height: 1.2;
+}
+.gut-rel.after .gut-arrow {
+  color: var(--accent-soft);
+}
+.gut-rel.before .gut-arrow {
+  color: var(--k-concept);
+}
+.gut-n {
+  font-variant-numeric: tabular-nums;
+}
+.gut-x {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.75rem;
+  line-height: 1;
+  padding: 0 0.16rem;
+  visibility: hidden;
+}
+.gut-rel:hover .gut-x {
+  visibility: visible;
+}
+.gut-x:hover {
+  color: var(--danger);
+}
 /* The header's openers for the publishing section. */
 .pub-head-btn {
   display: inline-flex;

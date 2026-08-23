@@ -1,7 +1,7 @@
 import { Icon } from '../../components/Icon';
 import { useAction, useEngine } from '../../engine-context';
 import { relationEdge } from '../../lib/concepts';
-import { applyPlan, invert, isEmpty, planRemove, planUntieConcept } from '../../lib/reorder';
+import { applyPlan, invert, isEmpty, planCutPrecedes, planRemove, planUntieConcept } from '../../lib/reorder';
 import { resolveDrop, wouldCycle, type DragItem, type DropTarget } from '../../lib/drag';
 import { trackViewModel, type TrackViewModel } from '../../lib/topics';
 import { ConnectionAdd } from './Connections';
@@ -222,6 +222,41 @@ export function TrackSection({
       return { label: 'arrange sources', invert: () => applyPlan(client, invert(plan)) };
     }, label);
   };
+  /** A ledger chip's ×: cut exactly one PRECEDES relation, as stored, undoably. */
+  const cutPrecedes = (srcId: string, dstId: string) => {
+    const plan = planCutPrecedes({ ...track, precedes: track.precedes ?? [] }, srcId, dstId);
+    if (isEmpty(plan)) return;
+    // When the cut takes a source's LAST ordering it goes unordered and sinks to the end of
+    // its group (the standing sort rule) — say so, or the move reads as removal.
+    const remaining = (track.precedes ?? []).filter((p) => !(p.srcId === srcId && p.dstId === dstId));
+    const sank = [srcId, dstId]
+      .filter((id) => !remaining.some((p) => p.srcId === id || p.dstId === id))
+      .map((id) => `“${titleOf(id)}”`);
+    const note = sank.length > 0 ? ` — ${sank.join(' and ')} now unordered (sorts to the end of its group)` : '';
+    void act(async () => {
+      await applyPlan(client, plan);
+      return { label: 'remove ordering', invert: () => applyPlan(client, invert(plan)) };
+    }, `“${titleOf(dstId)}” no longer reads after “${titleOf(srcId)}” ✓${note}`);
+  };
+  type OrderBadge = { key: string; dir: 'after' | 'before'; n?: number; title: string; onCut: () => void };
+  /** The row's whole ledger: every relation touching it, in BOTH directions — `↑n` for each
+   *  predecessor (reads after n), `↓n` for each successor (reads before n). Deduped by
+   *  partner and direction (a library can hold a pair twice from older write paths; one ×
+   *  cuts them all), predecessors first, lowest step first, stale partners last. */
+  const orderBadgesOf = (sid: string): OrderBadge[] => {
+    const byKey = new Map<string, OrderBadge>();
+    for (const p of track.precedes ?? []) {
+      if (p.srcId === p.dstId) continue;
+      const dir: OrderBadge['dir'] | undefined = p.dstId === sid ? 'after' : p.srcId === sid ? 'before' : undefined;
+      if (dir === undefined) continue;
+      const partner = dir === 'after' ? p.srcId : p.dstId;
+      const key = `${dir}:${partner}`;
+      if (byKey.has(key)) continue;
+      const n = vm.numberOf[partner];
+      byKey.set(key, { key, dir, ...(n !== undefined ? { n } : {}), title: titleOf(partner), onCut: () => cutPrecedes(p.srcId, p.dstId) });
+    }
+    return [...byKey.values()].sort((a, b) => (a.dir === b.dir ? 0 : a.dir === 'after' ? -1 : 1) || (a.n ?? Infinity) - (b.n ?? Infinity) || a.title.localeCompare(b.title));
+  };
   const dragCtx: GapDragCtx | undefined = editing
     ? {
         active: dragItem?.kind === 'source',
@@ -384,6 +419,7 @@ export function TrackSection({
                         drag={dragCtx ? { onStart: () => dragCtx.start(e.source.id, 'spine'), onEnd: dragCtx.end } : undefined}
                         chipDragStart={dragCtx ? (cid) => dragCtx.startConcept(cid) : undefined}
                         dropTargets={dragCtx ? { kind: dragCtx.dragKind, onConcept: (cid) => dragCtx.drop({ kind: 'concept', id: cid }), onRow: () => dragCtx.drop({ kind: 'source-row', id: e.source.id }) } : undefined}
+                        orderBadges={editing ? orderBadgesOf(e.source.id) : undefined}
                       />
                       {canManage && (
                         <div className="uncat-file-slot">
@@ -423,6 +459,7 @@ export function TrackSection({
               sourceMeta={sourceMeta}
               numberOf={numberOf}
               dragCtx={dragCtx}
+              orderBadgesOf={editing ? orderBadgesOf : undefined}
             />
           </Fragment>
         ),

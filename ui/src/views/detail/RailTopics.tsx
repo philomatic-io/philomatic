@@ -21,6 +21,7 @@ export function RailTopics({
   sourceMeta,
   numberOf,
   dragCtx,
+  orderBadgesOf,
 }: {
   topics: (TopicGroup & { emptyConcepts?: { id: string; name: string }[]; candidates?: SourceView[] })[];
   onNavigate: (id: string) => void;
@@ -46,6 +47,8 @@ export function RailTopics({
   /** Present → EDIT MODE drag: rows drag as `{from:'group'}`, gap strips render
    *  between them while a drag is in flight, and row navigation is off. */
   dragCtx?: GapDragCtx;
+  /** Present → each row's order ledger, shown on hover. */
+  orderBadgesOf?: (sourceId: string) => { key: string; dir: 'after' | 'before'; n?: number; title: string; onCut: () => void }[];
 }) {
   return (
     <div className="rail-topics">
@@ -117,6 +120,7 @@ export function RailTopics({
                 drag={dragCtx ? { onStart: () => dragCtx.start(src.id, 'group'), onEnd: dragCtx.end } : undefined}
                 chipDragStart={dragCtx ? (cid) => dragCtx.startConcept(cid) : undefined}
                 dropTargets={dragCtx ? { kind: dragCtx.dragKind, onConcept: (cid) => dragCtx.drop({ kind: 'concept', id: cid }), onRow: () => dragCtx.drop({ kind: 'source-row', id: src.id }) } : undefined}
+                orderBadges={orderBadgesOf?.(src.id)}
               />
             </Fragment>
           ))}

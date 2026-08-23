@@ -29,6 +29,7 @@ export function SourceRow({
   drag,
   chipDragStart,
   dropTargets,
+  orderBadges,
 }: {
   source: SourceView;
   ties: { id: string; name: string }[];
@@ -61,6 +62,10 @@ export function SourceRow({
   /** Drop wiring: `kind` = what's in flight; chips take SOURCE drags (anchor the
    *  dragged source to that concept), the row takes CONCEPT drags (tag this source). */
   dropTargets?: { kind?: 'source' | 'concept'; onConcept: (conceptId: string) => void; onRow: () => void };
+  /** The row's ORDER LEDGER, shown on hover in edit mode: one chip per relation touching it —
+   *  `↑n` reads after step n, `↓n` reads before step n — each with a × that cuts exactly that
+   *  relation. Reading the order is the drag's job; this is for seeing and pruning it. */
+  orderBadges?: { key: string; dir: 'after' | 'before'; n?: number; title: string; onCut: () => void }[];
 }) {
   const editing = drag !== undefined;
   // The cursor carries the source's FILLED modality icon at document-ghost size (14) — an offscreen proxy the browser snapshots on dragstart; the translucent
@@ -131,7 +136,7 @@ export function SourceRow({
           )}
         </span>
         {source.author !== undefined && <span className="rail-topic-author">{shortAuthors(source.author)}</span>}
-        {(ties.length > 0 || openQuestions > 0 || snippets > 0) && (
+        {(ties.length > 0 || openQuestions > 0 || snippets > 0 || (orderBadges?.length ?? 0) > 0) && (
           <div className="rail-topic-chips">
             {ties.map((t) => {
               // Edit mode: a chip DRAGS as its concept (drop on another row → ABOUT)
@@ -176,6 +181,29 @@ export function SourceRow({
             {snippets > 0 && (
               <span className="rail-count s" title={`${snippets} snippet${snippets === 1 ? '' : 's'}`}>
                 <span style={{ color: 'var(--k-snippet)' }}><Icon name="snippet" size={13} /></span> {snippets}
+              </span>
+            )}
+            {orderBadges !== undefined && orderBadges.length > 0 && (
+              <span className="order-chips">
+                {orderBadges.map((b) => (
+                  <span
+                    key={b.key}
+                    className={`gut-rel ${b.dir}`}
+                    title={`reads ${b.dir} “${b.title}”${b.n === undefined ? ' (not on this track any more)' : ''} — × removes this relation`}
+                  >
+                    <span className="gut-arrow">{b.dir === 'after' ? '↑' : '↓'}</span>
+                    <span className="gut-n">{b.n ?? '·'}</span>
+                    <button
+                      className="gut-x"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        b.onCut();
+                      }}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
               </span>
             )}
           </div>

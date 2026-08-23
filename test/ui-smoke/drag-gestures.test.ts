@@ -108,9 +108,9 @@ describe.runIf(uiSmokeReady())('drag gestures (DR-S5)', () => {
     const { b, page } = await openEditing(app);
     const before = await edges(); // Alpha>Beta in-context, Beta>Gamma every-track
 
-    // No order chips anywhere any more — the move IS the correction, so the affordance the
-    // chips existed for (find the right × before your drag will take) is the drag itself.
-    expect(await page.locator('.order-chips, .gut-rel').count()).toBe(0);
+    // The order ledger stays out of the way until a row is hovered — the move IS the
+    // correction; the chips are for seeing and pruning, never a prerequisite of the drag.
+    expect(await page.locator('.order-chips').first().evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
 
     const beta = page.locator('.detail .rail-topic-source', { hasText: 'Beta Book' }).first();
     const dt = await page.evaluateHandle(() => new DataTransfer());
@@ -134,6 +134,33 @@ describe.runIf(uiSmokeReady())('drag gestures (DR-S5)', () => {
     await page.keyboard.press('Control+z');
     await page.waitForTimeout(600);
     expect(await edges()).toEqual(before);
+    await b.close();
+  }, 120000);
+
+  it('the order ledger: hover a row in edit mode → every relation as ↑/↓ chips; × cuts one, as stored; one undo', async () => {
+    const { app, edges } = await stack();
+    const { b, page } = await openEditing(app);
+    const before = await edges(); // Alpha>Beta in-context, Beta>Gamma every-track
+
+    // Beta reads after Alpha (↑1) and before Gamma (↓3): both directions, on hover only.
+    const beta = page.locator('.detail .rail-topic-source', { hasText: 'Beta Book' }).first();
+    expect(await beta.locator('.order-chips').count(), 'the ledger is in the row').toBe(1);
+    expect(await beta.locator('.order-chips').evaluate((el) => getComputedStyle(el).opacity), 'hidden until hovered').toBe('0');
+    await beta.hover();
+    await expect.poll(async () => await beta.locator('.order-chips').evaluate((el) => getComputedStyle(el).opacity), { timeout: 5000 }).toBe('1');
+    expect(await beta.locator('.gut-rel.after').count(), 'one predecessor').toBe(1);
+    expect(await beta.locator('.gut-rel.before').count(), 'one successor').toBe(1);
+
+    // The × on the every-track chip cuts that pair AS STORED (context-free), nothing else.
+    await beta.locator('.gut-rel.before').hover();
+    await beta.locator('.gut-rel.before .gut-x').click();
+    await page.waitForTimeout(600);
+    const cut = await edges();
+    expect(cut.length, 'exactly one pair gone').toBe(before.length - 1);
+    expect(cut.every((e) => before.includes(e)), 'and nothing else changed').toBe(true);
+    await page.keyboard.press('Control+z');
+    await page.waitForTimeout(600);
+    expect(await edges(), 'undo restores the pair in its stored shape').toEqual(before);
     await b.close();
   }, 120000);
 
