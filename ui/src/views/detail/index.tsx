@@ -31,6 +31,7 @@ import { TrackBody } from './TrackBody';
 import { trackShows } from './TrackSection';
 import { TrackPublishing, type PublishingMode } from './TrackPublishing';
 import { PubStateChip } from '../../components/PubStateChip';
+import { ForkChip } from '../../components/ForkChip';
 import { EditModeCtx, PATH_EDGES, StagedBanner } from './shared';
 import { needsServer, unavailable } from '../../lib/capabilities';
 import { currentBackend } from '../../lib/backend-pref';
@@ -352,24 +353,6 @@ export function Detail({
           </button>
         )}
       <span style={{ flex: 1 }} />
-        {track && (
-          <button
-            className={pubMode === 'publish' ? 'pub-head-btn on' : 'pub-head-btn'}
-            title={track.published ? 'publishing — the public copy, the registry, the community' : 'publish this track'}
-            onClick={() => togglePub('publish')}
-          >
-            <UploadSimple size={11} /> publish
-          </button>
-        )}
-        {track?.origin?.url !== undefined && (
-          <button
-            className={pubMode === 'propose' ? 'pub-head-btn on' : 'pub-head-btn'}
-            title="this is a fork — pull what upstream changed, or propose your additions to its owner"
-            onClick={() => togglePub('propose')}
-          >
-            <PaperPlaneTilt size={11} /> propose
-          </button>
-        )}
         <button className={editing ? 'edit-toggle on' : 'edit-toggle'} title={editing ? 'done editing' : 'edit this entity'} onClick={() => setEditing((v) => !v)}>
           {editing ? '✓ done' : '✎ edit'}
         </button>
@@ -418,7 +401,36 @@ export function Detail({
       ) : (
         <h2>{item.title}</h2>
       )}
-      {item.kind === 'track' && <PubStateChip trackId={item.id} />}
+      {/* The track's two standings, each with its act beside it: the public copy (chip) and
+          publish; the lineage (chip) and propose. */}
+      {track && (
+        <div className="track-chips">
+          <span className="track-chip-pair">
+            <PubStateChip trackId={item.id} />
+            <button
+              className={pubMode === 'publish' ? 'pub-head-btn on' : 'pub-head-btn'}
+              title={track.published ? 'publishing — the public copy, the registry, the community' : 'publish this track'}
+              onClick={() => togglePub('publish')}
+            >
+              <UploadSimple size={11} /> publish
+            </button>
+          </span>
+          {track.origin !== undefined && (
+            <span className="track-chip-pair">
+              <ForkChip origin={track.origin} />
+              {track.origin.url !== undefined && (
+                <button
+                  className={pubMode === 'propose' ? 'pub-head-btn on' : 'pub-head-btn'}
+                  title="pull what upstream changed, or propose your additions to its owner"
+                  onClick={() => togglePub('propose')}
+                >
+                  <PaperPlaneTilt size={11} /> propose
+                </button>
+              )}
+            </span>
+          )}
+        </div>
+      )}
       </div>
       {/* The kind meta reads UNDER the title — a track's counts and goal
           were introducing an entity the reader had not been told the name of yet. Sources show

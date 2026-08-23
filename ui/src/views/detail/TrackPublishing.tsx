@@ -352,24 +352,25 @@ export function TrackPublishing({
 
   if (mode === 'propose') {
     if (originUrl === undefined || originId === undefined) return section(<p className="settings-meta">This track is not a fork — there is no upstream to propose to.</p>);
+    const nothingToPropose = preview === undefined || !('fresh' in preview) || preview.fresh.length === 0;
     return section(
-      <div className="upstream-row">
+      <div className="publish-box upstream-row">
         <span className="settings-meta">
-          Forked from <a href={originUrl} target="_blank" rel="noreferrer">{originId}</a>
-          {upstream === 'current' ? ' · up to date ✓' : upstream === 'updates' ? ' · upstream has updates' : ''}
+          {upstream === 'current' ? 'Up to date with upstream ✓' : upstream === 'updates' ? 'Upstream has updates' : 'Checking upstream…'}
         </span>
         <span className="upstream-actions">
           {upstream === 'updates' && (
-            <button className="link-btn publish-go" disabled={pulling} onClick={() => void doPull()}>
+            <button className="pm-btn" disabled={pulling} onClick={() => void doPull()}>
               {pulling ? 'Pulling…' : 'Pull the update'}
             </button>
           )}
           {/* The pull-request half: my fork's ADDITIONS go back as mailbox
               contributions — proposed, attributed, accepted piecewise by the owner. Never a
-              push; the inbox is the merge tool. */}
+              push; the inbox is the merge tool. Lit when there is something to send. */}
           <button
-            className="link-btn"
-            disabled={proposing || (preview !== undefined && 'fresh' in preview && preview.fresh.length === 0)}
+            className={`pm-btn publish-push${nothingToPropose || proposing ? '' : ' ready'}`}
+            disabled={proposing || nothingToPropose}
+            title={nothingToPropose ? 'nothing your fork adds is missing upstream' : "send what your fork adds to the owner's inbox"}
             onClick={() => void doPropose()}
           >
             {proposing ? 'Proposing…' : 'Propose my additions'}

@@ -1434,7 +1434,16 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
       // (the sync-state line in the workbench publish box).
       if (asJson && new URL(req.url ?? '/', 'http://x').searchParams.get('meta') !== null) {
         const e = index[id]!;
-        sendJson(res, 200, { trackId: id, contentHash: e.contentHash, updatedAt: e.updatedAt });
+        // Plus who it belongs to, by public handle — a fork's "forked from" chip names them.
+        const ownerAccount = e.ownerAccountId !== undefined ? accounts.get(e.ownerAccountId) : undefined;
+        sendJson(res, 200, {
+          trackId: id,
+          title: e.title,
+          contentHash: e.contentHash,
+          updatedAt: e.updatedAt,
+          ...(e.author !== undefined ? { author: e.author } : {}),
+          ...(ownerAccount !== undefined ? { owner: publicName(ownerAccount) } : {}),
+        });
         return;
       }
       // ?version=<contentHash> — an ARCHIVED version, verbatim. This is how a fork reads
