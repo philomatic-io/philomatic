@@ -416,7 +416,7 @@ export function Detail({
             </button>
           </span>
           {track.origin !== undefined && (
-            <ForkChip origin={track.origin}>
+            <ForkChip key={track.id} origin={track.origin}>
               {track.origin.url !== undefined && (
                 <button
                   className={pubMode === 'propose' ? 'pub-head-btn on' : 'pub-head-btn'}
