@@ -97,8 +97,9 @@ describe.runIf(uiSmokeReady())('publishing while signed in', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.topbar', { timeout: 20000 });
     await page.locator('.item', { hasText: 'Set Theory' }).first().click();
+    await page.locator('.pub-head-btn', { hasText: 'publish' }).click();
     await expect.poll(async () => await page.locator('.needs-server-note').count(), { timeout: 15000 }).toBe(0);
-    expect(await page.locator('.publish-box').count(), 'publishing controls are shown').toBeGreaterThan(0);
+    await expect.poll(async () => await page.locator('.publish-box').count(), { timeout: 15000 }).toBeGreaterThan(0);
 
     // And the push actually lands, authenticated by the cookie this browser holds.
     const pushed = await page.evaluate(async () => {
@@ -138,8 +139,9 @@ describe.runIf(uiSmokeReady())('publishing while signed in', () => {
     await forkPage.reload({ waitUntil: 'domcontentloaded' });
     await forkPage.waitForSelector('.topbar', { timeout: 20000 });
     await forkPage.locator('.item', { hasText: 'Set Theory' }).first().click();
-    // ONE press: the fork is unpublished, so the confirm panel opens; Publish mints AND pushes.
-    await forkPage.locator('.link-btn', { hasText: 'Publish…' }).click();
+    // ONE press: the fork is unpublished, so opening the section IS the confirm panel; Publish
+    // mints AND pushes.
+    await forkPage.locator('.pub-head-btn', { hasText: 'publish' }).click();
     await forkPage.locator('.publish-go', { hasText: 'Publish' }).click();
     await expect.poll(async () => {
       const r = await fetch(`${url}/t/syl_set-theory.json`);
@@ -162,6 +164,7 @@ describe.runIf(uiSmokeReady())('publishing while signed in', () => {
     await anonPage.reload({ waitUntil: 'domcontentloaded' });
     await anonPage.waitForSelector('.topbar', { timeout: 20000 });
     await anonPage.locator('.item', { hasText: 'Anon Track' }).first().click();
+    await anonPage.locator('.pub-head-btn', { hasText: 'publish' }).click();
     await expect.poll(async () => await anonPage.locator('.publish-signedout').count(), { timeout: 15000 }).toBe(1);
     expect(await anonPage.locator('.publish-signedout').innerText()).toContain('Sign in to publish');
     expect(await anonPage.locator('.publish-go', { hasText: 'Publish' }).filter({ hasText: /^((?!Sign).)*$/ }).count(), 'no live Publish button').toBe(0);
@@ -231,6 +234,7 @@ describe.runIf(uiSmokeReady())('publishing while signed in', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.topbar', { timeout: 20000 });
     await page.locator('.item', { hasText: 'Live Track' }).first().click();
+    await page.locator('.pub-head-btn', { hasText: 'publish' }).click();
     const go = page.locator('.publish-go');
     await expect.poll(async () => await go.count(), { timeout: 15000 }).toBeGreaterThan(0);
     await go.first().click();

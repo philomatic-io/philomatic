@@ -3568,7 +3568,8 @@ textarea.raw-edit:focus {
 .journey:not(.editing) :is(.connection-add, .connection-x, .chip-x, .title-pencil, .remove, .tag-add, .path-x, .x-del) {
   display: none !important;
 }
-.edit-toggle {
+.edit-toggle,
+.pub-head-btn {
   flex: none;
   background: none;
   border: 1px solid var(--line);
@@ -3580,11 +3581,13 @@ textarea.raw-edit:focus {
   padding: 0.1rem 0.55rem;
   cursor: pointer;
 }
-.edit-toggle:hover {
+.edit-toggle:hover,
+.pub-head-btn:hover {
   border-color: var(--accent);
   color: var(--text);
 }
-.edit-toggle.on {
+.edit-toggle.on,
+.pub-head-btn.on {
   background: var(--accent);
   border-color: var(--accent);
   color: #15141d;
@@ -4716,17 +4719,22 @@ textarea.raw-edit:focus {
   padding-top: 0.6rem;
   border-top: 1px solid var(--divider);
 }
-.community-toggle {
+/* Public/private, one switch with its meaning beside it. */
+.vis-row {
   display: flex;
   align-items: flex-start;
-  gap: 0.5rem;
+  gap: 0.6rem;
   font-size: 0.82rem;
   color: var(--muted);
   margin: 0.3rem 0 0.6rem;
-  cursor: pointer;
+  line-height: 1.45;
 }
-.community-toggle input {
-  margin-top: 0.15rem;
+.vis-row .pm-switch {
+  margin-top: 1px;
+}
+.vis-text strong {
+  color: var(--text);
+  font-weight: 600;
 }
 .community-invite {
   display: flex;
@@ -4960,6 +4968,16 @@ a.pub-brand:hover {
 }
 .upstream-row a {
   color: var(--accent-soft);
+}
+.upstream-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+/* The header's openers for the publishing section. */
+.pub-head-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 
 /* Follow, on the public track page. */
@@ -5631,6 +5649,9 @@ a.pub-brand:hover {
 /* The sliding framework switch: left = off, right = on, purple when on. */
 .fwed-switch {
   margin-left: auto;
+}
+.fwed-switch,
+.pm-switch {
   flex: none;
   width: 36px;
   height: 20px;
@@ -5641,7 +5662,8 @@ a.pub-brand:hover {
   cursor: pointer;
   padding: 0;
 }
-.fwed-switch .fwed-knob {
+.fwed-switch .fwed-knob,
+.pm-switch .pm-knob {
   position: absolute;
   top: 2px;
   left: 2px;
@@ -5651,15 +5673,18 @@ a.pub-brand:hover {
   background: var(--faint);
   transition: left 0.15s ease, background 0.15s ease;
 }
-.fwed-switch.on {
+.fwed-switch.on,
+.pm-switch.on {
   background: color-mix(in srgb, var(--accent) 35%, var(--bg));
   border-color: var(--accent);
 }
-.fwed-switch.on .fwed-knob {
+.fwed-switch.on .fwed-knob,
+.pm-switch.on .pm-knob {
   left: 18px;
   background: var(--accent-soft, #b5abfc);
 }
-.fwed-switch:disabled {
+.fwed-switch:disabled,
+.pm-switch:disabled {
   cursor: default;
   opacity: 0.8;
 }
@@ -5732,7 +5757,8 @@ a.pub-brand:hover {
 .settings-panel .pm-btn,
 .settings-panel .settings-choice,
 .fwed-token,
-.fwed-switch {
+.fwed-switch,
+.pm-switch {
   border-width: 1.5px;
   background-clip: padding-box;
 }

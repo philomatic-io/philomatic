@@ -8,8 +8,8 @@ import { useAction, useEngine } from '../../engine-context';
 import { applyPlan, invert, isEmpty, merge, planAdd, planMove, planRemove, type Plan } from '../../lib/reorder';
 import { SnippetText } from '../../lib/snippet-md';
 import { nextMoves } from '../../lib/topics';
-import { CopySimple, Share, StarFour } from '@phosphor-icons/react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { CopySimple, PaperPlaneTilt, Share, StarFour, UploadSimple } from '@phosphor-icons/react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { AssembleResult, GraphEnvelope, QuestionView, Relation, Snapshot } from '../../client/types';
 import { shortAuthors } from '../../lib/items';
 import type { Item } from '../../lib/items';
@@ -29,7 +29,7 @@ import { TitleEditor } from './TitleEditor';
 import { AddToTrackRow } from './AddMemberRow';
 import { TrackBody } from './TrackBody';
 import { trackShows } from './TrackSection';
-import { TrackPublishing } from './TrackPublishing';
+import { TrackPublishing, type PublishingMode } from './TrackPublishing';
 import { PubStateChip } from '../../components/PubStateChip';
 import { EditModeCtx, PATH_EDGES, StagedBanner } from './shared';
 import { needsServer, unavailable } from '../../lib/capabilities';
@@ -88,6 +88,12 @@ export function Detail({
   const [relations, setRelations] = useState<Relation[]>([]);
   // Per-RAIL edit mode: OFF = reading view; a just-created entity opens ON.
   const [editing, setEditing] = useState(false);
+  // The publishing section opens from the header and closes on a click outside it. Keyed by
+  // the entity it was opened on, so moving to another track never inherits an open section.
+  const [pubOpen, setPubOpen] = useState<{ id: string; mode: PublishingMode } | undefined>();
+  const pubMode = pubOpen?.id === item.id ? pubOpen.mode : undefined;
+  const closePub = useCallback(() => setPubOpen(undefined), []);
+  const togglePub = (mode: PublishingMode) => setPubOpen((cur) => (cur?.id === item.id && cur.mode === mode ? undefined : { id: item.id, mode }));
   useEffect(() => {
     if (editNew !== undefined && editNew === item.id) setEditing(true);
   }, [editNew, item.id]);
@@ -346,6 +352,24 @@ export function Detail({
           </button>
         )}
       <span style={{ flex: 1 }} />
+        {track && (
+          <button
+            className={pubMode === 'publish' ? 'pub-head-btn on' : 'pub-head-btn'}
+            title={track.published ? 'publishing — the public copy, the registry, the community' : 'publish this track'}
+            onClick={() => togglePub('publish')}
+          >
+            <UploadSimple size={11} /> publish
+          </button>
+        )}
+        {track?.origin?.url !== undefined && (
+          <button
+            className={pubMode === 'propose' ? 'pub-head-btn on' : 'pub-head-btn'}
+            title="this is a fork — pull what upstream changed, or propose your additions to its owner"
+            onClick={() => togglePub('propose')}
+          >
+            <PaperPlaneTilt size={11} /> propose
+          </button>
+        )}
         <button className={editing ? 'edit-toggle on' : 'edit-toggle'} title={editing ? 'done editing' : 'edit this entity'} onClick={() => setEditing((v) => !v)}>
           {editing ? '✓ done' : '✎ edit'}
         </button>
@@ -508,7 +532,7 @@ export function Detail({
         bodyByKind={ownSnippets.length > 0 ? { snippet: <SourceSnippets snippets={ownSnippets} onNavigate={onNavigate} /> } : undefined}
       />
 
-      {track && <TrackPublishing track={track} />}
+      {track && pubMode !== undefined && <TrackPublishing track={track} mode={pubMode} onClose={closePub} />}
 
       {/* An action this engine cannot do says so BEFORE it is clicked: disabled,
           with the reason as its tooltip and a marker so it reads as a property of the engine

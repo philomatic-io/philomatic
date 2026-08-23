@@ -3,11 +3,12 @@
  * published to THIS origin's registry. Invisible otherwise: a track that is not published here,
  * or not owned by the signed-in account, returns `owner: false` and this renders nothing.
  *
- * One shared, revocable invite link onboards a class; an unlisted toggle keeps it off the public
- * commons. Members are shown so the owner can see who joined.
+ * One shared, revocable invite link onboards a class; the public/private switch keeps it off the
+ * public commons. Members are shown so the owner can see who joined.
  */
 import { useEffect, useState } from 'react';
 import { communityOf, setCommunity, type CommunityView } from '../../lib/community';
+import { VisibilitySwitch } from '../../components/VisibilitySwitch';
 
 export function TrackCommunity({ trackId, notify }: { trackId: string; notify: (m: string) => void }) {
   const [view, setView] = useState<CommunityView | undefined>();
@@ -45,15 +46,11 @@ export function TrackCommunity({ trackId, notify }: { trackId: string; notify: (
         inbox for review; nothing changes the track until you accept it.
       </p>
 
-      <label className="community-toggle">
-        <input
-          type="checkbox"
-          checked={view.unlisted === true}
-          disabled={busy}
-          onChange={(e) => act({ unlisted: e.target.checked }, e.target.checked ? 'Unlisted — off the public registry' : 'Listed on the public registry')}
-        />
-        <span>Unlisted — keep it off the public registry (reachable by its link and to members)</span>
-      </label>
+      <VisibilitySwitch
+        unlisted={view.unlisted === true}
+        disabled={busy}
+        onChange={(unlisted) => act({ unlisted }, unlisted ? 'Private — off the registry listing' : 'Public — listed on the registry')}
+      />
 
       {link === undefined ? (
         <button className="pm-btn" disabled={busy} onClick={() => act({ invite: 'mint' }, 'Invite link created')}>

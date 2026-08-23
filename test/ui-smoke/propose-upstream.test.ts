@@ -63,6 +63,7 @@ describe.runIf(uiSmokeReady())('propose my additions', () => {
 
     // The fork's publish box shows the upstream row; Propose sends the additions.
     await page.locator('.item', { hasText: 'Logic 101' }).first().click();
+    await page.locator('.pub-head-btn', { hasText: 'propose' }).click();
     await expect.poll(async () => await page.locator('.upstream-row').count(), { timeout: 15000 }).toBe(1);
     await page.locator('.upstream-actions button', { hasText: 'Propose my additions' }).click();
     await expect.poll(async () => (await page.locator('.toast').allInnerTexts().catch(() => [])).join(' '), { timeout: 15000 }).toContain('Proposed 2');
