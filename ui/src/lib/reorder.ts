@@ -136,68 +136,21 @@ export function planMove(track: TrackOrder, sourceId: string, dir: -1 | 1): Plan
   return rewriteChain(track, next);
 }
 
-/** Does `from` reach `to` through these pairs? The bridge-skip and cycle checks share it. */
-function reaches(pairs: readonly { srcId: string; dstId: string }[], from: string, to: string): boolean {
-  const out = new Map<string, string[]>();
-  for (const p of pairs) out.set(p.srcId, [...(out.get(p.srcId) ?? []), p.dstId]);
-  const seen = new Set([from]);
-  const queue = [from];
-  while (queue.length > 0) {
-    for (const next of out.get(queue.pop()!) ?? []) {
-      if (next === to) return true;
-      if (!seen.has(next)) {
-        seen.add(next);
-        queue.push(next);
-      }
-    }
-  }
-  return false;
-}
-
 /**
- * MOVE a member to the place a gap strip names. The old additive model made a drop assert
- * pairs and left removal to per-row badge ×s — so CHANGING an order meant hunting the right
- * chip to cut before the drag would take. A drop now means "it reads here":
- *  - retract every IN-CONTEXT ordering edge touching the moved source. Context-free edges
- *    order other tracks too, so they stay — the engine's cycle guard still arbitrates
- *    against them, and the source page is where they are managed;
- *  - BRIDGE the hole it leaves (each former predecessor still reads before each former
- *    successor, unless the remaining graph already says so) — without this, the source
- *    BELOW the moved one would fall out of the order and sink to the unordered tail;
- *  - assert the strip's pair(s).
- * One plan, one undo. Dropping a source into its own gap nets out to nothing and no-ops.
+ * PAIRWISE ordering: assert exactly these
+ * PRECEDES pairs, in this track's context, skipping self-pairs and ones already asserted.
+ * Never retracts anything — in a partial order, position is derived from relations, so a
+ * drop adds meaning and only a ledger chip's × removes it (a move-that-retracts was tried
+ * and retired: with the ledger in hand, pruning by × is the clearer act). A pair that would
+ * contradict existing order is the ENGINE's refusal (per-context cycle guard), not this
+ * function's.
  */
-export function planPlace(track: TrackOrder, sourceId: string, target: { aboveId?: string; belowId?: string }): Plan {
-  // A drop whose statement ALREADY holds (any stored shape) says nothing — dropping a source
-  // back into its own gap must not quietly strip its other relations.
-  const stated = [
-    ...(target.aboveId !== undefined && target.aboveId !== sourceId ? [`${target.aboveId}>${sourceId}`] : []),
-    ...(target.belowId !== undefined && target.belowId !== sourceId ? [`${sourceId}>${target.belowId}`] : []),
-  ];
-  const already = new Set(track.precedes.map((p) => `${p.srcId}>${p.dstId}`));
-  if (stated.length === 0 || stated.every((k) => already.has(k))) return { unlink: [], link: [] };
-  const inCtx = track.precedes.filter((p) => p.trackContextId === track.id);
-  const touching = inCtx.filter((p) => p.srcId === sourceId || p.dstId === sourceId);
-  const keep = track.precedes.filter((p) => !(p.trackContextId === track.id && (p.srcId === sourceId || p.dstId === sourceId)));
-  const want: { srcId: string; dstId: string }[] = [];
-  const have = new Set(keep.map((p) => `${p.srcId}>${p.dstId}`));
-  const addPair = (a: string, b: string): void => {
-    if (a === b || have.has(`${a}>${b}`)) return;
-    have.add(`${a}>${b}`);
-    want.push({ srcId: a, dstId: b });
-  };
-  if (target.aboveId !== undefined && target.aboveId !== sourceId) addPair(target.aboveId, sourceId);
-  if (target.belowId !== undefined && target.belowId !== sourceId) addPair(sourceId, target.belowId);
-  for (const a of touching.filter((p) => p.dstId === sourceId).map((p) => p.srcId)) {
-    for (const b of touching.filter((p) => p.srcId === sourceId).map((p) => p.dstId)) {
-      if (a !== b && !reaches([...keep, ...want], a, b)) addPair(a, b);
-    }
-  }
-  // Net identity — dropped back into its own place — is a no-op, not a churn of edges.
-  const before = new Set(inCtx.map((p) => `${p.srcId}>${p.dstId}`));
-  const after = new Set([...keep.filter((p) => p.trackContextId === track.id).map((p) => `${p.srcId}>${p.dstId}`), ...want.map((p) => `${p.srcId}>${p.dstId}`)]);
-  if (before.size === after.size && [...before].every((k) => after.has(k))) return { unlink: [], link: [] };
-  return { unlink: touching.map(cutOp), link: want.map((p) => precedes(track.id, p.srcId, p.dstId)) };
+export function planPair(track: TrackOrder, pairs: readonly { srcId: string; dstId: string }[]): Plan {
+  const have = new Set(track.precedes.map((p) => `${p.srcId}>${p.dstId}`));
+  const link = pairs
+    .filter((p) => p.srcId !== p.dstId && !have.has(`${p.srcId}>${p.dstId}`))
+    .map((p) => precedes(track.id, p.srcId, p.dstId));
+  return { unlink: [], link };
 }
 
 /** A relation badge's ×: retract exactly ONE in-context PRECEDES edge. A no-op when

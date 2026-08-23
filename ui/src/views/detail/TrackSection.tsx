@@ -217,7 +217,7 @@ export function TrackSection({
       try {
         await applyPlan(client, plan);
       } catch {
-        throw new Error('That ordering is pinned from outside this track — an every-track relation on the source page holds it; cut it there first');
+        throw new Error('That ordering would loop back on itself — hover the source and × the relation that pins it first');
       }
       return { label: 'arrange sources', invert: () => applyPlan(client, invert(plan)) };
     }, label);
@@ -273,10 +273,7 @@ export function TrackSection({
           if (dragItem === undefined) return false;
           const plan = planFor(dragItem, target);
           if (isEmpty(plan)) return false;
-          // A move retracts before it asserts, so cycles are judged against what REMAINS —
-          // the edges the plan itself removes cannot pin the source to its old place.
-          const cut = new Set(plan.unlink.filter((e) => e.type === 'PRECEDES').map((e) => `${e.srcId}>${e.dstId}`));
-          const pre = (track.precedes ?? []).filter((p) => !cut.has(`${p.srcId}>${p.dstId}`));
+          const pre = track.precedes ?? [];
           return !plan.link.some((e) => e.type === 'PRECEDES' && wouldCycle(pre, e.srcId, e.dstId));
         },
       }

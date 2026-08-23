@@ -103,13 +103,12 @@ describe.runIf(uiSmokeReady())('drag gestures (DR-S5)', () => {
     await b.close();
   }, 120000);
 
-  it('a drop MOVES: the old in-track relation goes with the drag, the every-track one stays, one undo', async () => {
+  it('a drop ADDS: the dragged source keeps its relations; pruning is the ledger chip, one undo each', async () => {
     const { app, idOf, edges } = await stack();
     const { b, page } = await openEditing(app);
     const before = await edges(); // Alpha>Beta in-context, Beta>Gamma every-track
 
-    // The order ledger stays out of the way until a row is hovered — the move IS the
-    // correction; the chips are for seeing and pruning, never a prerequisite of the drag.
+    // The ledger stays out of the way until a row is hovered.
     expect(await page.locator('.order-chips').first().evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
 
     const beta = page.locator('.detail .rail-topic-source', { hasText: 'Beta Book' }).first();
@@ -126,14 +125,13 @@ describe.runIf(uiSmokeReady())('drag gestures (DR-S5)', () => {
     await page.waitForTimeout(600);
 
     const after = await edges();
-    expect(after, 'the drop wrote a move').not.toEqual(before);
-    expect(after.includes(`${idOf('Alpha')}>${idOf('Beta')}:ctx`), 'the old in-track relation went with the move — no chip hunt first').toBe(false);
-    expect(after.includes(`${idOf('Beta')}>${idOf('Gamma')}`), 'the every-track relation stays — the source page manages those').toBe(true);
+    expect(after.length, 'the drop asserted').toBeGreaterThan(before.length);
+    expect(before.every((e) => after.includes(e)), 'and retracted nothing — Alpha>Beta and Beta>Gamma both stand').toBe(true);
+    expect(after.some((e) => e.includes(idOf('Beta'))), 'the dragged source gained a relation').toBe(true);
 
-    // ONE Ctrl+Z restores the exact prior order, retractions and all.
     await page.keyboard.press('Control+z');
     await page.waitForTimeout(600);
-    expect(await edges()).toEqual(before);
+    expect(await edges(), 'one undo restores the exact prior order').toEqual(before);
     await b.close();
   }, 120000);
 

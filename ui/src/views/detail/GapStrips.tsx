@@ -4,11 +4,12 @@
  * — a thin hint line marks it; crossing it unfolds the strips: "reads after ↑" / "reads
  * between ↑ ↓" / "reads before ↓", the arrows pointing at the neighbouring rows.
  *
- * Each strip states how strongly the move pins the source: AFTER says only "after the row
- * above" (it and the row below stay unordered to each other), BEFORE only "before the row
- * below", BETWEEN both. Every one of them is a MOVE — the dragged source's other in-track
- * relations go first — so all three are live everywhere but the source's own place and a
- * spot an every-track relation pins; a gap with nothing sayable never unfolds.
+ * Each strip IS its meaning — the drop writes exactly what the label says, additively: AFTER
+ * says only "after the row above" (it and the row below stay unpinned to each other), BEFORE
+ * only "before the row below", BETWEEN both. Drops assert; the row's ledger chips retract.
+ * A strip that would write nothing (it names the dragged source, the relation already
+ * exists, or it would loop against what is asserted) does not render; a gap with nothing
+ * sayable never unfolds.
  */
 import { useEffect, useState } from 'react';
 import type { DropTarget } from '../../lib/drag';
