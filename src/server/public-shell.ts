@@ -76,6 +76,8 @@ ${TOKENS_CSS}
   .reg-authbar .reg-auth { margin-left: auto; margin-bottom: 0; }
   /* The React AccountControl replaces #acct-root's children on mount — the corner position must
      live on the SLOT, which survives the swap. */
+  .reg-authbar #mylib-root { margin-left: auto; display: inline-flex; align-items: center; }
+  .reg-authbar #mylib-root + #acct-root { margin-left: 0; }
   .reg-authbar #acct-root { margin-left: auto; display: inline-flex; align-items: center; }
   .reg-authbar #acct-root .reg-auth { margin-left: 0; }
   .reg-auth form { margin: 0; }

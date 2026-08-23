@@ -234,7 +234,7 @@ JSON (add <code>.json</code> to any track URL) and importing it into your own Ph
     title: 'Philomatic track registry',
     // OUTSIDE #root: the registry app replaces everything inside it on hydration, so a control
     // the app knows nothing about would flash and disappear.
-    aboveRoot: `<div class="reg-authbar">${brandLabel()}${signInControl(viewer.account, viewer.providers)}</div>`,
+    aboveRoot: `<div class="reg-authbar">${brandLabel()}<span id="mylib-root"></span>${signInControl(viewer.account, viewer.providers)}</div>`,
     essentials: `<div class="reg-page">
 <h1>Track registry <span>${sorted.length} published track${sorted.length === 1 ? '' : 's'}</span></h1>
 ${sorted.length === 0 ? '<p class="reg-empty">Nothing published yet. <code>philomatic push &lt;track&gt; --registry &lt;this url&gt;</code></p>' : `<ul class="reg-tracks">\n${sorted.map(row).join('\n')}\n</ul>`}

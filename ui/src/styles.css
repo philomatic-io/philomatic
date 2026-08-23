@@ -2304,6 +2304,25 @@ textarea.detail-field {
   flex: none;
   color: var(--accent);
 }
+/* Back to your workbench, from a public page. */
+.reg-mylib {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  padding: 0.2rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.reg-mylib:hover {
+  border-color: var(--accent);
+}
+.reg-mylib svg {
+  color: var(--accent);
+}
 .pub-fork.top {
   margin-left: auto; /* the brand holds the left corner; fork + account hold the right */
   margin-right: 0;

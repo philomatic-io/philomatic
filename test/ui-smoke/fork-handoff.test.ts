@@ -37,6 +37,9 @@ describe.runIf(uiSmokeReady())('fork hand-off', () => {
     await ctx.addInitScript(() => localStorage.setItem('pm.backend', 'browser'));
     const page = await ctx.newPage();
     await page.goto(`${url}/t/syl_logic-101`, { waitUntil: 'domcontentloaded' });
+    // This origin serves a workbench, so the page offers the way back to it.
+    await page.waitForSelector('.reg-mylib', { timeout: 15000 });
+    expect(await page.locator('.reg-mylib').getAttribute('href')).toBe('/app');
     await page.waitForSelector('.pub-fork.top', { timeout: 15000 });
     // The probe needs a beat; then the button should NAVIGATE, not download.
     await page.waitForTimeout(800);

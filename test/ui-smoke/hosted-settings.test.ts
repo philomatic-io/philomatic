@@ -36,7 +36,8 @@ describe.runIf(uiSmokeReady())('hosted account settings', () => {
     await page.waitForSelector('.topbar', { timeout: 15000 });
     await expect.poll(async () => readdirSync(dd).filter((f) => f.endsWith('.sqlite')).length).toBe(1);
 
-    await page.locator('.lib-badge').click();
+    // The hosted badge is the way to the registry now; Settings opens from its own button.
+    await page.locator('.ghost-btn', { hasText: 'Settings' }).click();
     await page.waitForSelector('.settings-panel');
     const panel = await page.locator('.settings-panel').innerText();
     expect(panel, 'the server option is Philomatic-hosted, not "your own server"').toContain('Philomatic (hosted)');
