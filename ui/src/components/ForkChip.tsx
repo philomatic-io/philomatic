@@ -7,6 +7,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { communityOf } from '../lib/community';
+import { hostedIdentity } from '../lib/hosted';
 
 export function ForkChip({ origin, children }: { origin: { trackId: string; url?: string }; children?: ReactNode }) {
   const [owner, setOwner] = useState<string | undefined>();
@@ -14,10 +15,19 @@ export function ForkChip({ origin, children }: { origin: { trackId: string; url?
   useEffect(() => {
     if (origin.url === undefined) return;
     let live = true;
-    void fetch(`${origin.url}.json?meta=1`, { headers: { accept: 'application/json' } })
-      .then((r) => (r.ok ? (r.json() as Promise<{ owner?: string; author?: string }>) : undefined))
-      .then((m) => live && m !== undefined && setOwner(m.owner ?? m.author))
-      .catch(() => undefined);
+    // Two ways to learn it is yours, because the recorded origin may name this registry by a
+    // different host than the page (localhost vs 127.0.0.1): the upstream's owner handle
+    // against your own, and — same-origin — the community view's direct answer.
+    void Promise.all([
+      fetch(`${origin.url}.json?meta=1`, { headers: { accept: 'application/json' } })
+        .then((r) => (r.ok ? (r.json() as Promise<{ owner?: string; author?: string }>) : undefined))
+        .catch(() => undefined),
+      hostedIdentity().catch(() => undefined),
+    ]).then(([m, me]) => {
+      if (!live || m === undefined) return;
+      setOwner(m.owner ?? m.author);
+      if (m.owner !== undefined && me?.account?.username !== undefined && m.owner === me.account.username) setMine(true);
+    });
     if (origin.url.startsWith(window.location.origin + '/')) {
       void communityOf(origin.trackId).then((v) => live && v?.owner === true && setMine(true));
     }
