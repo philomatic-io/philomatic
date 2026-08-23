@@ -63,6 +63,7 @@ describe.runIf(uiSmokeReady())('propose my additions', () => {
 
     // The fork's publish box shows the upstream row; Propose sends the additions.
     await page.locator('.item', { hasText: 'Logic 101' }).first().click();
+    await page.locator('.pub-head-btn', { hasText: 'propose' }).click();
     await expect.poll(async () => await page.locator('.upstream-row').count(), { timeout: 15000 }).toBe(1);
     await page.locator('.upstream-actions button', { hasText: 'Propose my additions' }).click();
     await expect.poll(async () => (await page.locator('.toast').allInnerTexts().catch(() => [])).join(' '), { timeout: 15000 }).toContain('Proposed 2');
@@ -77,9 +78,9 @@ describe.runIf(uiSmokeReady())('propose my additions', () => {
     const q = mail.contributions.find((m) => m.kind === 'question')!;
     expect(q).toMatchObject({ name: 'Stu', text: 'Why is soundness different?', aboutTitle: 'Reading One' });
 
-    // Proposing again sends nothing new — the pending set dedupes.
-    await page.locator('.upstream-actions button', { hasText: 'Propose my additions' }).click();
-    await page.waitForTimeout(1500);
+    // Proposing again has nothing to send — the preview says so and the button is inert.
+    await expect.poll(async () => await page.locator('.propose-preview').innerText().catch(() => ''), { timeout: 15000 }).toContain('2 already waiting');
+    expect(await page.locator('.upstream-actions button', { hasText: 'Propose my additions' }).isDisabled()).toBe(true);
     const again = (await (await fetch(`${url}/t/syl_logic-101/contributions`, { headers: { cookie: `pm_session=${prof}` } })).json()) as { contributions: unknown[] };
     expect(again.contributions).toHaveLength(2);
 

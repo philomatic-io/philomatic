@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { PhilomaticEngine } from '../src/engine';
-import { forkAdditions } from '../ui/src/lib/propose-upstream';
+import { forkAdditions, forkOmissions } from '../ui/src/lib/propose-upstream';
 
 const setup = () => {
   const prof = PhilomaticEngine.open(':memory:');
@@ -51,5 +51,23 @@ describe('forkAdditions', () => {
     const upTook = { ...(upstream as Record<string, unknown>), sources: [...(upstream as { sources: unknown[] }).sources, { id: mineId, title: 'Mine Too' }] };
     const again = forkAdditions(stu.exportAll() as never, all.tracks[0]!.id, upTook as never);
     expect(again.items.filter((i) => i.kind === 'source')).toHaveLength(0);
+  });
+});
+
+describe('forkOmissions', () => {
+  it('counts edits to upstream readings and readings dropped from the track — what a proposal cannot carry', () => {
+    const { stu, upstream } = setup();
+    const all = stu.exportAll();
+    const trackId = all.tracks[0]!.id;
+    const baseSourceId = all.sources.find((s) => s.title === 'Reading One')!.id;
+    expect(forkOmissions(stu.exportAll() as never, trackId, upstream)).toEqual([]);
+    // A typo fix on an upstream reading: still a member, title differs.
+    stu.update({ ref: baseSourceId, patch: { title: 'Reading 1' } });
+    expect(forkOmissions(stu.exportAll() as never, trackId, upstream)).toEqual([
+      { op: 'edit', id: baseSourceId, title: 'Reading 1', detail: 'title: Reading One → Reading 1' },
+    ]);
+    // Dropped from the track: upstream lists it, my fork no longer INCLUDES it.
+    stu.unlink({ srcType: 'track', srcId: trackId, type: 'INCLUDES', dstType: 'source', dstId: baseSourceId });
+    expect(forkOmissions(stu.exportAll() as never, trackId, upstream)).toEqual([{ op: 'remove', id: baseSourceId, title: 'Reading One' }]);
   });
 });

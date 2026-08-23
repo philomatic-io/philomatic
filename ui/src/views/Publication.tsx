@@ -18,6 +18,7 @@ import { QuestionsTab, usePubCommunity } from './PubTabs';
 import { ContributeView } from './ContributeView';
 import { ContributeIcon } from '../components/ContributeIcon';
 import { AccountControl } from '../components/AccountControl';
+import { MyLibraryLink } from '../components/MyLibraryLink';
 import type { HostedIdentity } from '../lib/hosted';
 import { communityOf, setFollow, type CommunityView } from '../lib/community';
 
@@ -505,6 +506,7 @@ export function PublicationPage({ trackId, inline }: { trackId?: string; inline?
             <span className="pub-brand"><Path size={17} /> Philomatic</span>
           )}
           <span className="pub-corner">
+          <MyLibraryLink />
           {/* FOLLOW: hear when this track moves — an inbox item in
               your workbench. Members follow by default on join; this is the way in for everyone
               else, and the way out for anyone. Signed-in only; the server enforces visibility. */}

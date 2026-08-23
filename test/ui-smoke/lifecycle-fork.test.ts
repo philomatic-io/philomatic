@@ -98,6 +98,61 @@ describe.runIf(uiSmokeReady())('lifecycle fork identity (T-S3)', () => {
     expect(ownV2.bundle!.payload.sources.map((s) => s.title)).not.toContain('Reading Two');
   }, 120000);
 
+  it('P2b — the workbench on a fork of someone else\'s track: offers YOUR version up front, repairs a stale publish mark, never "Publish the update"', async () => {
+    stack = await oneOriginStack();
+    const { prof, stu } = await cast(stack, { prof: 'Prof', stu: 'Studious Stu' });
+    await prof.ingest({ url: 'https://ex.com/r1', title: 'Reading One', track: 'Logic 101' });
+    const v1 = await prof.publishAndPush('Logic 101');
+    const trackId = v1.publication.trackId;
+    expect((await stu.forkRegistry(trackId)).status).toBe(200);
+    expect((await stu.ingest({ url: 'https://ex.com/extra', title: 'My Extra', track: 'Logic 101' })).status).toBe(200);
+    // The stale state a refused push used to leave behind: marked published under the
+    // upstream's name, with nothing of the fork on the registry.
+    await stu.publishLocal(trackId);
+
+    const { browser, page } = await openWorkbench(stack, stu);
+    await page.locator('.item', { hasText: 'Logic 101' }).first().click();
+    // Nothing of the publishing section shows until the header opens it.
+    expect(await page.locator('.publishing-section').count()).toBe(0);
+    await page.locator('.pub-head-btn', { hasText: 'publish' }).click();
+    const box = page.locator('.publishing-section .publish-box');
+    await expect.poll(async () => await box.innerText().catch(() => ''), { timeout: 15000 }).toContain('belongs to someone else');
+    expect(await box.innerText()).toContain('nothing of yours is on the registry');
+    expect(await page.locator('.publish-live').count(), 'no "● public" on a fork that is not on the registry').toBe(0);
+    expect(await page.locator('.publish-push').count(), 'no push button on a track that is not yours on the registry').toBe(0);
+    expect(await page.locator('.publish-own-title').inputValue()).toBe('Logic 101 (my version)');
+
+    // The header button toggles: a second press collapses, a third opens again — and a click
+    // elsewhere in the rail leaves it be.
+    await page.locator('h2', { hasText: 'Logic 101' }).click();
+    expect(await page.locator('.publishing-section').count()).toBe(1);
+    await page.locator('.pub-head-btn', { hasText: 'publish' }).click();
+    await expect.poll(async () => await page.locator('.publishing-section').count(), { timeout: 5000 }).toBe(0);
+    await page.locator('.pub-head-btn', { hasText: 'publish' }).click();
+    await expect.poll(async () => await box.count(), { timeout: 15000 }).toBe(1);
+
+    // Clearing the mark takes the lie back: the fork is unpublished again.
+    await page.locator('.publish-stop', { hasText: 'Clear the mark' }).click();
+    await expect.poll(async () => {
+      const snap = await stu.getJson<{ tracks: { id: string; published?: unknown }[] }>('/app/snapshot');
+      return snap.tracks.find((t) => t.id === trackId)?.published ?? null;
+    }, { timeout: 15000 }).toBeNull();
+
+    // The section stays open, now for an unpublished fork of someone else's track — the same
+    // offer. Publish my version lands under the offered name; upstream is untouched.
+    await expect.poll(async () => await box.innerText().catch(() => ''), { timeout: 15000 }).not.toContain('nothing of yours is on the registry');
+    expect(await box.innerText()).toContain('belongs to someone else');
+    await page.locator('.publish-go', { hasText: 'Publish my version' }).click();
+    await expect.poll(async () => (await registryEntryOf(stack!, 'syl_logic-101-my-version')).status, { timeout: 20000 }).toBe(200);
+    const own = await registryEntryOf(stack, 'syl_logic-101-my-version');
+    expect(own.bundle!.payload.sources.map((s) => s.title)).toContain('My Extra');
+    const upstream = await registryEntryOf(stack, trackId);
+    expect(upstream.meta?.contentHash).toBe(v1.publication.contentHash);
+    // And the box now speaks for a track that IS on the registry — its own.
+    await expect.poll(async () => await page.locator('.publish-live').count(), { timeout: 15000 }).toBe(1);
+    await browser.close();
+  }, 120000);
+
   it('P5 — propose-back round trip: accept one, decline one; the accepted item returns deduped, the declined stays local; a re-propose sends nothing', async () => {
     stack = await oneOriginStack();
     const { prof, stu } = await cast(stack, { prof: 'Prof', stu: 'Studious Stu' });
@@ -116,6 +171,7 @@ describe.runIf(uiSmokeReady())('lifecycle fork identity (T-S3)', () => {
     {
       const { browser, page } = await openWorkbench(stack, stu);
       await page.locator('.item', { hasText: 'Logic 101' }).first().click();
+      await page.locator('.pub-head-btn', { hasText: 'propose' }).click();
       await expect.poll(async () => await page.locator('.upstream-row').count(), { timeout: 15000 }).toBe(1);
       await page.locator('.upstream-actions button', { hasText: 'Propose my additions' }).click();
       await expect.poll(async () => (await page.locator('.toast').allInnerTexts().catch(() => [])).join(' '), { timeout: 15000 }).toContain('Proposed 2');
@@ -147,14 +203,16 @@ describe.runIf(uiSmokeReady())('lifecycle fork identity (T-S3)', () => {
     // The declined question stays LOCAL only — one copy in the fork, none upstream.
     expect(stuGraph.questions.filter((q) => q.text.includes('soundness'))).toHaveLength(1);
 
-    // A second propose sends NOTHING — upstream has the source, the question is pending-free
-    // but already-declined content is the member's to keep, not to re-mail automatically.
+    // The next proposal's preview: upstream has the source, so it drops out; the declined
+    // question is the member's to keep — and theirs to offer again, since a resolved record
+    // leaves the pending set. Nothing is sent here.
     {
       const { browser, page } = await openWorkbench(stack, stu);
       await page.locator('.item', { hasText: 'Logic 101' }).first().click();
+      await page.locator('.pub-head-btn', { hasText: 'propose' }).click();
       await expect.poll(async () => await page.locator('.upstream-row').count(), { timeout: 15000 }).toBe(1);
-      await page.locator('.upstream-actions button', { hasText: 'Propose my additions' }).click();
-      await page.waitForTimeout(1500);
+      await expect.poll(async () => await page.locator('.propose-preview').innerText().catch(() => ''), { timeout: 15000 }).toContain('soundness');
+      expect(await page.locator('.propose-preview').innerText(), 'the accepted source is not offered again').not.toContain('My Addition');
       await browser.close();
     }
     const after = await mailboxOf(prof, trackId);

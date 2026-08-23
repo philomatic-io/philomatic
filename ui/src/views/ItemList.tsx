@@ -7,7 +7,6 @@ import { useEffect, useRef } from 'react';
 import type { Item, ItemKind } from '../lib/items';
 import { Icon, sourceIcon, type IconName } from '../components/Icon';
 import { SnippetText } from '../lib/snippet-md';
-import { PubStateChip } from '../components/PubStateChip';
 import { TagChip } from '../components/TagChip';
 
 const KIND_LABEL: Record<Item['kind'], string> = {
@@ -86,7 +85,6 @@ export function ItemList({
             </span>
             <div className="item-title">{item.kind === 'snippet' ? <SnippetText text={item.title} inline /> : item.title}</div>
             <span className="item-meta">
-              {item.kind === 'track' && <PubStateChip trackId={item.id} />}
               {item.tags.map((t) => (
                 <TagChip key={t} tag={t} />
               ))}

@@ -62,6 +62,10 @@ export interface RegistryEntry {
   /** Registry-side timestamps: first accepted / last updated. */
   firstSeenAt: number;
   updatedAt: number;
+  /** Unpublished by its owner: the NAME and its owner stay on record (a tombstone — nobody
+   *  else can take the name, and a fork can still say whose track it was), the bundle does not.
+   *  A republish by the owner clears it. Absent from every public listing. */
+  withdrawn?: { at: number };
   sources: number;
   concepts: number;
   /** Up to eight concept names — the library page's "what's inside" line. */
@@ -234,7 +238,7 @@ JSON (add <code>.json</code> to any track URL) and importing it into your own Ph
     title: 'Philomatic track registry',
     // OUTSIDE #root: the registry app replaces everything inside it on hydration, so a control
     // the app knows nothing about would flash and disappear.
-    aboveRoot: `<div class="reg-authbar">${brandLabel()}${signInControl(viewer.account, viewer.providers)}</div>`,
+    aboveRoot: `<div class="reg-authbar">${brandLabel()}<span id="mylib-root"></span>${signInControl(viewer.account, viewer.providers)}</div>`,
     essentials: `<div class="reg-page">
 <h1>Track registry <span>${sorted.length} published track${sorted.length === 1 ? '' : 's'}</span></h1>
 ${sorted.length === 0 ? '<p class="reg-empty">Nothing published yet. <code>philomatic push &lt;track&gt; --registry &lt;this url&gt;</code></p>' : `<ul class="reg-tracks">\n${sorted.map(row).join('\n')}\n</ul>`}
@@ -310,9 +314,13 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
    * a cookie; a program has a bearer token. Both name the same account, and everything that
    * cares about ownership asks this rather than either one.
    */
+  /** A tombstone is a name on record, not a track: every listing and every act on a track
+   *  goes through this. */
+  const live = (e: RegistryEntry | undefined): e is RegistryEntry => e !== undefined && e.withdrawn === undefined;
   /** The tracks an account owns, newest first — the account page's "your tracks". */
   const ownedTracks = (accountId: string) =>
     Object.values(index)
+      .filter(live)
       .filter((e) => e.ownerAccountId === accountId)
       .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
       .map((e) => ({ trackId: e.trackId, title: e.title, ...(e.updatedAt !== undefined ? { updatedAt: e.updatedAt } : {}) }));
@@ -320,14 +328,16 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
   /** Tracks this account CONTRIBUTES to — the other half of "your tracks". */
   const memberTracks = (accountId: string) =>
     Object.values(index)
+      .filter(live)
       .filter((e) => (e.community?.members ?? []).some((m) => m.accountId === accountId))
       .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
       .map((e) => ({ trackId: e.trackId, title: e.title, ...(e.updatedAt !== undefined ? { updatedAt: e.updatedAt } : {}) }));
 
-  /** Remove a published track: index, bundle file. The ARCHIVE is kept — every accepted version
-   *  persists, the same doctrine as a local library's retraction trail. */
+  /** Withdraw a published track: the bundle file goes, the index entry becomes a tombstone. The
+   *  ARCHIVE is kept — every accepted version persists, the same doctrine as a local library's
+   *  retraction trail. */
   const withdraw = (entry: RegistryEntry): void => {
-    delete index[entry.trackId];
+    entry.withdrawn = { at: now() };
     saveIndex();
     try {
       unlinkSync(safeChild(dir, 'bundles', `${entry.trackId}.json`));
@@ -575,7 +585,7 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
       const ownUnpublish = /^\/account\/tracks\/([^/]+)\/unpublish$/.exec(path);
       if (method === 'POST' && ownUnpublish !== null) {
         const entry = index[ownUnpublish[1]!];
-        if (entry === undefined || entry.ownerAccountId !== account.id) {
+        if (!live(entry) || entry.ownerAccountId !== account.id) {
           sendJson(res, 404, { error: 'no such track on this account' });
           return;
         }
@@ -710,7 +720,7 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
       return;
     }
     if (method === 'GET' && path === '/health') {
-      sendJson(res, 200, { ok: true, tracks: Object.keys(index).length });
+      sendJson(res, 200, { ok: true, tracks: Object.values(index).filter(live).length });
       return;
     }
 
@@ -974,7 +984,7 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
     const community = /^\/t\/([^/]+)\/community$/.exec(path);
     if (community !== null && (method === 'GET' || method === 'POST')) {
       const entry = index[community[1]!];
-      if (entry === undefined) {
+      if (!live(entry)) {
         sendJson(res, 404, { error: 'no such track' });
         return;
       }
@@ -1053,7 +1063,7 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
     // redeems. The token is compared in constant time and must match the ONE active invite.
     const joinRoute = /^\/t\/([^/]+)\/join$/.exec(path);
     if (joinRoute !== null && (method === 'GET' || method === 'POST')) {
-      const entry = index[joinRoute[1]!];
+      const entry = live(index[joinRoute[1]!]) ? index[joinRoute[1]!] : undefined;
       const url = new URL(req.url ?? '/', 'http://placeholder');
       const token = url.searchParams.get('c') ?? '';
       const invite = entry?.community?.invite;
@@ -1117,7 +1127,7 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
     if (follow !== null && method === 'POST') {
       const entry = index[follow[1]!];
       const account = sessionAccount(req);
-      if (entry === undefined) {
+      if (!live(entry)) {
         sendJson(res, 404, { error: 'no such track' });
         return;
       }
@@ -1226,6 +1236,7 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
         return;
       }
       const rows = Object.values(index)
+        .filter(live)
         .map((e) => {
           const mine = (e.community?.followers ?? []).find((f) => f.accountId === account.id);
           return mine === undefined
@@ -1248,7 +1259,7 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
     const contrib = /^\/t\/([^/]+)\/contributions?$/.exec(path);
     if (contrib !== null && (method === 'GET' || method === 'POST')) {
       const entry = index[contrib[1]!];
-      if (entry === undefined) {
+      if (!live(entry)) {
         sendJson(res, 404, { error: 'no such track' });
         return;
       }
@@ -1381,7 +1392,7 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
       // Hide UNLISTED tracks, and strip community secrets from every entry that remains. A token
       // in the public index is a token leaked to the world — this projection is the wall.
       const entries = Object.values(index)
-        .filter((e) => e.community?.unlisted !== true)
+        .filter((e) => live(e) && e.community?.unlisted !== true)
         .map(({ community: _c, ...pub }) => ({ ...pub, ...(featured.includes(pub.trackId) ? { featured: true } : {}) }));
       if (path === '/index.json') sendJson(res, 200, { registryVersion: 1, tracks: entries });
       else
@@ -1414,7 +1425,7 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
       let id = ref!;
       if (!index[id] && index[`syl_${ref!}`]) id = `syl_${ref!}`;
       if (!index[id]) {
-        const bySlug = Object.values(index).filter((e) => e.community?.unlisted !== true && slugify(e.title) === ref);
+        const bySlug = Object.values(index).filter((e) => live(e) && e.community?.unlisted !== true && slugify(e.title) === ref);
         if (bySlug.length === 1) id = bySlug[0]!.trackId;
         else if (bySlug.length > 1) {
           sendJson(res, 300, {
@@ -1425,16 +1436,46 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
         }
       }
       const file = safeChild(dir, 'bundles', `${id}.json`);
-      if (!index[id] || !existsSync(file)) {
+      const stone = index[id]!;
+      const query = new URL(req.url ?? '/', 'http://x').searchParams;
+      if (stone.withdrawn !== undefined) {
+        // A tombstone answers two things and nothing else: the meta probe, with the owner — a
+        // fork's lineage chip needs that much — and an exact archived version, which the
+        // archive keeps regardless. The page and the current bundle are gone with the track.
+        if (asJson && query.get('meta') !== null) {
+          const ownerAccount = stone.ownerAccountId !== undefined ? accounts.get(stone.ownerAccountId) : undefined;
+          sendJson(res, 410, {
+            trackId: id,
+            title: stone.title,
+            gone: true,
+            withdrawnAt: stone.withdrawn.at,
+            ...(ownerAccount !== undefined ? { owner: publicName(ownerAccount) } : {}),
+          });
+          return;
+        }
+        if (!(asJson && query.get('version') !== null)) {
+          sendJson(res, 410, { error: 'this track was withdrawn by its owner' });
+          return;
+        }
+      } else if (!existsSync(file)) {
         sendJson(res, 404, { error: 'no such track' });
         return;
       }
-      const raw = readFileSync(file, 'utf8');
+      const raw = stone.withdrawn === undefined ? readFileSync(file, 'utf8') : '';
       // ?meta=1 — enough to answer "is my local copy ahead?" without shipping the bundle
       // (the sync-state line in the workbench publish box).
       if (asJson && new URL(req.url ?? '/', 'http://x').searchParams.get('meta') !== null) {
         const e = index[id]!;
-        sendJson(res, 200, { trackId: id, contentHash: e.contentHash, updatedAt: e.updatedAt });
+        // Plus who it belongs to, by public handle — a fork's "forked from" chip names them.
+        const ownerAccount = e.ownerAccountId !== undefined ? accounts.get(e.ownerAccountId) : undefined;
+        sendJson(res, 200, {
+          trackId: id,
+          title: e.title,
+          contentHash: e.contentHash,
+          updatedAt: e.updatedAt,
+          ...(e.author !== undefined ? { author: e.author } : {}),
+          ...(ownerAccount !== undefined ? { owner: publicName(ownerAccount) } : {}),
+        });
         return;
       }
       // ?version=<contentHash> — an ARCHIVED version, verbatim. This is how a fork reads

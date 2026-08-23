@@ -162,6 +162,33 @@ describe('once a track is owned', () => {
     });
     expect(denied.status).toBe(403);
   });
+
+  it('a withdrawn track leaves a tombstone: gone to the public, owner on record, name reserved, republishable', async () => {
+    const reg = await registry({ subject: 'sub-1', name: 'Bob' });
+    const b = bundle('Withdrawn Later');
+    expect((await push(reg.url, b.body, { authorization: `Bearer ${reg.token}` })).status).toBe(200);
+    const trackId = Object.keys(readReg<Record<string, unknown>>(reg.dir, 'index.json'))[0]!;
+    const hash = (b.body as { publication: { contentHash: string } }).publication.contentHash;
+    const withdrawn = await fetch(`${reg.url}/unpublish`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${reg.token}` },
+      body: JSON.stringify({ trackId }),
+    });
+    expect(withdrawn.status).toBe(200);
+    // Gone from every public face…
+    expect((await (await fetch(`${reg.url}/index.json`)).json()).tracks).toEqual([]);
+    expect((await fetch(`${reg.url}/t/${trackId}`)).status).toBe(410);
+    expect((await fetch(`${reg.url}/t/${trackId}.json`)).status).toBe(410);
+    // …but the meta probe still says whose it was, and the archive still answers by version.
+    const meta = await fetch(`${reg.url}/t/${trackId}.json?meta=1`);
+    expect(meta.status).toBe(410);
+    expect(await meta.json()).toMatchObject({ trackId, gone: true, owner: expect.any(String) });
+    expect((await fetch(`${reg.url}/t/${trackId}.json?version=${hash}`)).status).toBe(200);
+    // The name stays the owner's: a republish by them revives it, listing and all.
+    expect((await push(reg.url, b.body, { authorization: `Bearer ${reg.token}` })).status).toBe(200);
+    expect((await fetch(`${reg.url}/t/${trackId}.json?meta=1`)).status).toBe(200);
+    expect((await (await fetch(`${reg.url}/index.json`)).json()).tracks).toHaveLength(1);
+  });
 });
 
 describe('a registry with no sign-in configured', () => {
