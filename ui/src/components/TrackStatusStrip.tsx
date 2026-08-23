@@ -97,7 +97,7 @@ export function TrackCounters({ status }: { status: TrackStatus | undefined }) {
 
 const LABEL: Record<SyncState, string> = {
   unpublished: 'not published',
-  current: 'published · up to date',
+  current: 'published',
   ahead: 'unpublished changes',
   behind: 'published · registry is newer',
 };
@@ -120,8 +120,10 @@ export function TrackStatusRow({
   open?: 'publish' | 'propose';
   onToggle: (mode: 'publish' | 'propose') => void;
 }) {
-  const state = status?.state ?? 'unpublished';
   const changes = status?.changes;
+  // A hash that moved with nothing in the diff (an ordering nudge, a tag) reads as
+  // published — "0 unpublished changes" is a number where a word belongs.
+  const state: SyncState = status?.state === 'ahead' && changes === 0 ? 'current' : (status?.state ?? 'unpublished');
   const label =
     state === 'ahead' && changes !== undefined ? `${changes} unpublished change${changes === 1 ? '' : 's'}` : LABEL[state];
   const openerLabel = state === 'current' ? 'publishing' : state === 'unpublished' ? 'publish' : 'publish changes';
@@ -144,16 +146,13 @@ export function TrackStatusRow({
         <UploadSimple size={12} /> {openerLabel}
       </button>
       {origin !== undefined && (
-        <>
-          <span className="strip-divider" />
-          <ForkChip key={origin.trackId} origin={origin}>
-            {origin.url !== undefined && (
-              <button className={open === 'propose' ? 'pub-head-btn on' : 'pub-head-btn'} title="pull what upstream changed, or propose your changes to its owner" onClick={() => onToggle('propose')}>
-                <PaperPlaneTilt size={12} /> propose changes
-              </button>
-            )}
-          </ForkChip>
-        </>
+        <ForkChip key={origin.trackId} origin={origin} divider>
+          {origin.url !== undefined && (
+            <button className={open === 'propose' ? 'pub-head-btn on' : 'pub-head-btn'} title="pull what upstream changed, or propose your changes to its owner" onClick={() => onToggle('propose')}>
+              <PaperPlaneTilt size={12} /> propose changes
+            </button>
+          )}
+        </ForkChip>
       )}
     </div>
   );

@@ -42,7 +42,7 @@ async function probe(url: string, trackId: string): Promise<Upstream> {
   return { url, state: meta === undefined ? 'unknown' : 'theirs', ...(owner !== undefined ? { owner } : {}) };
 }
 
-export function ForkChip({ origin, children }: { origin: { trackId: string; url?: string }; children?: ReactNode }) {
+export function ForkChip({ origin, children, divider }: { origin: { trackId: string; url?: string }; children?: ReactNode; /** A hairline before the chip — inside, so it leaves with the chip. */ divider?: boolean }) {
   const url = origin.url ?? `${window.location.origin}/t/${encodeURIComponent(origin.trackId)}`;
   const [answer, setAnswer] = useState<Upstream | undefined>();
   useEffect(() => {
@@ -59,6 +59,7 @@ export function ForkChip({ origin, children }: { origin: { trackId: string; url?
   const label = `forked from ${a?.owner ?? origin.trackId}`;
   return (
     <span className="track-chip-pair">
+      {divider === true && <span className="strip-divider" />}
       {a?.state === 'gone' ? (
         <span className="status-pill fork-chip gone" title={`forked from ${origin.trackId} — the original is no longer on the registry`}>
           <GitFork size={12} /> {label} · gone

@@ -71,7 +71,7 @@ describe.runIf(uiSmokeReady())('verify', () => {
     // The chip lives on the track's detail header only (the library rows carry none — a
     // per-row probe against the registry was a cache to keep coherent for nothing).
     await page.locator('.item', { hasText: 'Chip Track' }).first().click();
-    await expect.poll(async () => (await page.locator('.status-pill.sync').allInnerTexts().catch(() => [])).join(' '), { timeout: 15000 }).toContain('up to date');
+    await expect.poll(async () => (await page.locator('.status-pill.sync').allInnerTexts().catch(() => [])).join(' '), { timeout: 15000 }).toContain('published');
     // edit → ahead (detail header chip; cache busts on remount after reload)
     await page.evaluate(async () => { const c = (globalThis as any).__PM_CLIENT__; await c.captureSource({ url: 'https://ex.com/b', title: 'B', track: 'Chip Track' }); });
     await page.waitForTimeout(500);
