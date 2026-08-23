@@ -235,7 +235,7 @@ describe.runIf(uiSmokeReady())('publishing while signed in', () => {
     await page.waitForSelector('.topbar', { timeout: 20000 });
     await page.locator('.item', { hasText: 'Live Track' }).first().click();
     await page.locator('.pub-head-btn', { hasText: 'publish' }).click();
-    const go = page.locator('.publish-go');
+    const go = page.locator('.publish-push');
     await expect.poll(async () => await go.count(), { timeout: 15000 }).toBeGreaterThan(0);
     await go.first().click();
 
@@ -247,13 +247,13 @@ describe.runIf(uiSmokeReady())('publishing while signed in', () => {
 
     // The box knows the public copy is CURRENT — and knows when it stops being so
     // (a source added after publishing must not silently miss the registry).
-    await expect.poll(async () => await page.locator('.sync-state').innerText().catch(() => ''), { timeout: 15000 }).toContain('up to date');
+    await expect.poll(async () => await page.locator('.publish-push').getAttribute('data-sync').catch(() => ''), { timeout: 15000 }).toBe('current');
     await page.evaluate(async () => {
       await fetch('/app/ingest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: 'https://ex.com/late', title: 'Late Addition', track: 'Live Track' }) });
     });
-    await expect.poll(async () => await page.locator('.sync-state').innerText().catch(() => ''), { timeout: 15000 }).toContain('older version');
+    await expect.poll(async () => await page.locator('.publish-push').getAttribute('data-sync').catch(() => ''), { timeout: 15000 }).toBe('behind');
     // One press catches the registry up, and the bundle carries BOTH sources.
-    await page.locator('.publish-go', { hasText: /Publish the update/ }).click();
+    await page.locator('.publish-push', { hasText: /Publish the update/ }).click();
     await expect.poll(async () => {
       const r = await fetch(`${url}/t/syl_live-track.json`);
       if (!r.ok) return [];

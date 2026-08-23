@@ -119,7 +119,7 @@ describe.runIf(uiSmokeReady())('lifecycle fork identity (T-S3)', () => {
     await expect.poll(async () => await box.innerText().catch(() => ''), { timeout: 15000 }).toContain('belongs to someone else');
     expect(await box.innerText()).toContain('nothing of yours is on the registry');
     expect(await page.locator('.publish-live').count(), 'no "● public" on a fork that is not on the registry').toBe(0);
-    expect(await page.locator('.publish-go', { hasText: 'Publish the update' }).count()).toBe(0);
+    expect(await page.locator('.publish-push').count(), 'no push button on a track that is not yours on the registry').toBe(0);
     expect(await page.locator('.publish-own-title').inputValue()).toBe('Logic 101 (my version)');
 
     // A click outside the section collapses it; the header opens it again.
@@ -137,8 +137,8 @@ describe.runIf(uiSmokeReady())('lifecycle fork identity (T-S3)', () => {
 
     // The section stays open, now for an unpublished fork of someone else's track — the same
     // offer. Publish my version lands under the offered name; upstream is untouched.
-    await expect.poll(async () => await box.innerText().catch(() => ''), { timeout: 15000 }).toContain('belongs to someone else');
-    expect(await box.innerText()).not.toContain('nothing of yours is on the registry');
+    await expect.poll(async () => await box.innerText().catch(() => ''), { timeout: 15000 }).not.toContain('nothing of yours is on the registry');
+    expect(await box.innerText()).toContain('belongs to someone else');
     await page.locator('.publish-go', { hasText: 'Publish my version' }).click();
     await expect.poll(async () => (await registryEntryOf(stack!, 'syl_logic-101-my-version')).status, { timeout: 20000 }).toBe(200);
     const own = await registryEntryOf(stack, 'syl_logic-101-my-version');

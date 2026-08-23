@@ -2511,6 +2511,24 @@ textarea.detail-field {
 .publish-stop {
   color: var(--danger);
 }
+/* The push: lit when there is something to send, grey (and inert) when the registry is current. */
+.publish-push.ready {
+  border-color: color-mix(in srgb, var(--ok) 60%, transparent);
+  color: var(--ok);
+}
+.publish-push.ready:hover {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+.publish-push:disabled {
+  border-color: var(--line);
+  background: none;
+  color: var(--faint);
+  cursor: default;
+}
+.registry-row .publish-stop {
+  margin-left: auto;
+}
 .publish-go {
   color: var(--ok);
 }

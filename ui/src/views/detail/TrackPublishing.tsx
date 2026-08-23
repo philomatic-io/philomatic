@@ -1,5 +1,5 @@
 import { useAction, useEngine } from '../../engine-context';
-import { GitBranch } from '@phosphor-icons/react';
+import { Copy, GitBranch } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { currentBackend, serverBase } from '../../lib/backend-pref';
 import { unavailable } from '../../lib/capabilities';
@@ -415,7 +415,7 @@ export function TrackPublishing({
         {ownVersionForm}
         <div className="publish-actions">
           {stale && (
-            <button className="link-btn publish-stop" title="clear the local publish mark — nothing is on the registry to withdraw" onClick={() => void doUnpublish()}>
+            <button className="pm-btn danger publish-stop" title="clear the local publish mark — nothing is on the registry to withdraw" onClick={() => void doUnpublish()}>
               Clear the mark
             </button>
           )}
@@ -439,48 +439,48 @@ export function TrackPublishing({
           <a className="link-btn" href={publicUrl} target="_blank" rel="noreferrer">
             Open public page ↗
           </a>
-          <button className="link-btn" onClick={() => void navigator.clipboard.writeText(publicUrl).then(() => notify('Link copied ✓'))}>
-            Copy link
-          </button>
-          <button className="link-btn publish-stop" title="stops distribution; copies made while public persist" onClick={() => void doUnpublish()}>
-            Unpublish
+          <button className="link-btn" title="copy the public link" onClick={() => void navigator.clipboard.writeText(publicUrl).then(() => notify('Link copied ✓'))}>
+            <Copy size={14} />
           </button>
         </div>
         {/* WHERE this publishes is a fact, not a preference, wherever a registry served the
-            page: it is that registry, and it is the only one this browser can authenticate to.
-            A free-text field here went stale — an old address routed the push server-side,
-            where there is no account, and the registry answered 401. The field remains for a
-            page NO registry served: the self-hoster pushing outward, whose credential is
-            REGISTRY_TOKEN on their server. */}
-        {registryHere !== null && registryHere !== undefined ? (
-          <div className="publish-actions registry-row">
-            <span className="registry-target" title="the registry that served this page">
-              {registryHere.replace(/^https?:\/\//, '')}
-              {syncState === 'current' && <em className="sync-state ok"> · up to date ✓</em>}
-              {syncState === 'behind' && <em className="sync-state stale"> · has an older version</em>}
-              {syncState === 'absent' && <em className="sync-state stale"> · not there yet</em>}
-            </span>
-            <button className="link-btn publish-go" disabled={pushing || syncState === 'current'} onClick={() => void doPush(registryHere)}>
+            page: it is that registry, and it is the only one this browser can authenticate to
+            — the header chip already says whether it is current, so the button carries only
+            the act: lit when there is something to send, grey when there is not. The free-text
+            field remains for a page NO registry served: the self-hoster pushing outward, whose
+            credential is REGISTRY_TOKEN on their server. */}
+        <div className="publish-actions registry-row">
+          {registryHere !== null && registryHere !== undefined ? (
+            <button
+              className={`pm-btn publish-push${syncState === 'current' || pushing ? '' : ' ready'}`}
+              data-sync={syncState}
+              disabled={pushing || syncState === 'current'}
+              title={syncState === 'current' ? 'the registry serves exactly this content' : 'send this library’s version to the registry'}
+              onClick={() => void doPush(registryHere)}
+            >
               {pushing ? 'Publishing…' : syncState === 'behind' ? 'Publish the update' : 'Publish to the registry'}
             </button>
-          </div>
-        ) : (
-          <div className="publish-actions registry-row">
-            <input
-              className="detail-field registry-url"
-              value={registry}
-              placeholder="registry URL (https://…)"
-              title="a track registry to push this publication to — the public commons"
-              onChange={(e) => setRegistry(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void doPush();
-              }}
-            />
-            <button className="link-btn publish-go" disabled={registry.trim() === '' || pushing} onClick={() => void doPush()}>
-              {pushing ? 'Pushing…' : 'Push to registry'}
-            </button>
-          </div>
-        )}
+          ) : (
+            <>
+              <input
+                className="detail-field registry-url"
+                value={registry}
+                placeholder="registry URL (https://…)"
+                title="a track registry to push this publication to — the public commons"
+                onChange={(e) => setRegistry(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void doPush();
+                }}
+              />
+              <button className="pm-btn publish-push ready" disabled={registry.trim() === '' || pushing} onClick={() => void doPush()}>
+                {pushing ? 'Pushing…' : 'Push to registry'}
+              </button>
+            </>
+          )}
+          <button className="pm-btn danger publish-stop" title="stops distribution; copies made while public persist" onClick={() => void doUnpublish()}>
+            Unpublish
+          </button>
+        </div>
         {collision && (
           <div className="publish-own">
             <p className="settings-meta">
