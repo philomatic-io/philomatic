@@ -49,7 +49,7 @@ export function TrackCommunity({ trackId, notify }: { trackId: string; notify: (
       <VisibilitySwitch
         unlisted={view.unlisted === true}
         disabled={busy}
-        onChange={(unlisted) => act({ unlisted }, unlisted ? 'Private — off the registry listing' : 'Public — listed on the registry')}
+        onChange={(unlisted) => act({ unlisted }, unlisted ? 'Unlisted — off the registry listing' : 'Public — listed on the registry')}
       />
 
       {link === undefined ? (

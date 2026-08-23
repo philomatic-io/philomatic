@@ -36,7 +36,7 @@ export function TrackPublishing({
   const act = useAction();
   const [license, setLicense] = useState('CC-BY-SA-4.0');
   // Visibility is part of the publishing DECISION, not a setting discovered
-  // later: public (the default, the commons) or private (reachable by link and members only).
+  // later: public (the default, the commons) or unlisted (off the listing, reachable by link).
   const [unlisted, setUnlisted] = useState(false);
   /** Local copy vs the registry's: 'absent' (never pushed), 'behind' (edited since), 'current'. */
   const [syncState, setSyncState] = useState<'absent' | 'behind' | 'current' | undefined>();
@@ -101,7 +101,7 @@ export function TrackPublishing({
       try {
         const r = await fetch(`${registryHere}/t/${encodeURIComponent(local.trackId)}.json?meta=1`);
         if (!live) return;
-        if (r.status === 404) setSyncState('absent');
+        if (r.status === 404 || r.status === 410) setSyncState('absent');
         else if (r.ok) setSyncState(((await r.json()) as { contentHash: string }).contentHash === local.contentHash ? 'current' : 'behind');
       } catch {
         /* registry unreachable — claim nothing */

@@ -24,18 +24,21 @@ interface Upstream {
 async function probe(url: string, trackId: string): Promise<Upstream> {
   const sameOrigin = url.startsWith(window.location.origin + '/');
   const [meta, me, community] = await Promise.all([
+    // 410 is a tombstone: withdrawn, but the registry still says whose it was.
     fetch(`${url}.json?meta=1`, { headers: { accept: 'application/json' } })
-      .then((r) => (r.ok ? (r.json() as Promise<{ owner?: string; author?: string }>) : r.status === 404 ? null : undefined))
+      .then((r) => (r.ok || r.status === 410 ? (r.json() as Promise<{ owner?: string; author?: string; gone?: boolean }>) : r.status === 404 ? null : undefined))
       .catch(() => undefined),
     hostedIdentity().catch(() => undefined),
     sameOrigin ? communityOf(trackId).catch(() => undefined) : Promise.resolve(undefined),
   ]);
-  if (meta === null) return { url, state: 'gone' };
   const owner = meta?.owner ?? meta?.author;
   // Yours by the registry's direct answer (same-origin) or by handle — the recorded origin may
-  // name this registry by a different host than the page (localhost vs 127.0.0.1).
+  // name this registry by a different host than the page (localhost vs 127.0.0.1). Your own
+  // withdrawn publication is still yours: a tombstone that names you hides the chip too.
   const mine = community?.owner === true || (meta?.owner !== undefined && meta.owner === me?.account?.username);
-  return { url, state: mine ? 'mine' : meta === undefined ? 'unknown' : 'theirs', ...(owner !== undefined ? { owner } : {}) };
+  if (mine) return { url, state: 'mine' };
+  if (meta === null || meta?.gone === true) return { url, state: 'gone', ...(owner !== undefined ? { owner } : {}) };
+  return { url, state: meta === undefined ? 'unknown' : 'theirs', ...(owner !== undefined ? { owner } : {}) };
 }
 
 export function ForkChip({ origin, children }: { origin: { trackId: string; url?: string }; children?: ReactNode }) {

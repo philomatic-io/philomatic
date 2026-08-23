@@ -11,7 +11,7 @@ let stack: OneOrigin | undefined;
 afterEach(() => stack?.close());
 
 describe.runIf(uiSmokeReady())('lifecycle retreats (T-S4)', () => {
-  it('P6 — the unpublish: the page 404s honestly, pull fails with a named reason, the follow drops, republish restores', async () => {
+  it('P6 — the unpublish: the page is gone honestly (a tombstone), pull fails with a named reason, the follow drops, republish restores', async () => {
     stack = await oneOriginStack();
     const { prof, stu } = await cast(stack, { prof: 'Prof', stu: 'Studious Stu' });
     await prof.ingest({ url: 'https://ex.com/r1', title: 'Reading One', track: 'Logic 101' });
@@ -26,9 +26,13 @@ describe.runIf(uiSmokeReady())('lifecycle retreats (T-S4)', () => {
     // The owner withdraws — account-authed, from anywhere.
     expect((await prof.post('/unpublish', { trackId })).status).toBe(200);
 
-    // The public face 404s HONESTLY — no ghost page, no stale bundle.
-    expect((await registryEntryOf(stack, trackId)).status).toBe(404);
-    expect((await fetch(`${stack.url}/t/${trackId}`)).status, 'the HTML page too').toBe(404);
+    // The public face is GONE honestly — no ghost page, no stale bundle. 410, not 404: a
+    // tombstone keeps the name the owner's and still says whose it was.
+    expect((await registryEntryOf(stack, trackId)).status).toBe(410);
+    expect((await fetch(`${stack.url}/t/${trackId}`)).status, 'the HTML page too').toBe(410);
+    const stone = await fetch(`${stack.url}/t/${trackId}.json?meta=1`);
+    expect(stone.status).toBe(410);
+    expect(await stone.json()).toMatchObject({ gone: true, owner: prof.handle });
 
     // A pull fails with a NAMED reason, not a hang or a silent no-op.
     const failed = await stu.post('/app/pull', { ref: trackId });
