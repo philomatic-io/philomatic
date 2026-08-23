@@ -1,7 +1,7 @@
 import { useAction, useEngine } from '../../engine-context';
 import { resolveOrCreateConcept } from '../../lib/concepts';
 import { PencilSimple } from '@phosphor-icons/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AssembleResult, GraphEnvelope, Relation, Snapshot } from '../../client/types';
 import { AddConceptRow } from './AddConceptRow';
 import { includeConceptsInTrack, unIncludeConceptFromTrack } from '../../lib/ties';
@@ -22,8 +22,12 @@ export function TrackBody({
   onNavigate,
   onAddMember,
   onCreateMember,
+  afterGoal,
 }: {
   track: { id: string; title: string; goal?: string; tags: string[]; sourceIds: string[]; sourceLevels?: string[][]; published?: { at: number; license: string } };
+  /** Rendered between the goal line and the tags — the publishing section, when open, so the
+   *  goal keeps its place under the counts and the panel sits below the track's identity. */
+  afterGoal?: ReactNode;
   snapshot: Snapshot;
   conceptMembers: Relation[];
   projection?: { asm: AssembleResult; graph: GraphEnvelope };
@@ -119,6 +123,7 @@ export function TrackBody({
           </button>
         </p>
       ) : null}
+      {afterGoal}
       <TagEditor id={track.id} tags={track.tags} />
 
       {/* ONE track view — no by-sources/by-concept toggle and no

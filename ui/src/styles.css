@@ -4973,6 +4973,9 @@ a.pub-brand:hover {
   flex-basis: 100%;
   margin: 0;
 }
+.publishing-section {
+  margin-bottom: 1rem;
+}
 /* The header's openers for the publishing section. */
 .pub-head-btn {
   display: inline-flex;

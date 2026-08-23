@@ -430,9 +430,6 @@ export function Detail({
       {item.staged === true && <StagedBanner id={item.id} title={item.title} />}
       </StagedFrame>
 
-      {/* Directly under the header that opened it, so the press and the panel share a glance. */}
-      {track && pubMode !== undefined && <TrackPublishing track={track} mode={pubMode} onClose={closePub} />}
-
       {source && <SourceBody source={source} snapshot={snapshot} onNavigate={onNavigate} />}
       {/* Same-kind framework links: appears exactly when an active framework
           declares relations for this kind — the visible half of turning a framework ON. */}
@@ -455,6 +452,9 @@ export function Detail({
           snapshot={snapshot}
           conceptMembers={conceptMembers}
           projection={projection}
+          /* Directly under the track's identity (title, counts, goal), so the press and the
+             panel share a glance. */
+          afterGoal={pubMode !== undefined ? <TrackPublishing track={track} mode={pubMode} onClose={closePub} /> : undefined}
           sourceMeta={(sid) => {
             const snpIds = new Set(snapshot.snippets.filter((sn) => sn.sourceId === sid).map((sn) => sn.id));
             const openQuestions = questions.filter((q) => !q.answered && q.raisedBy.some((r) => (r.kind === 'source' && r.id === sid) || (r.kind === 'snippet' && snpIds.has(r.id)))).length;
