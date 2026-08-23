@@ -252,6 +252,9 @@ describe.runIf(uiSmokeReady())('publishing while signed in', () => {
       await fetch('/app/ingest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: 'https://ex.com/late', title: 'Late Addition', track: 'Live Track' }) });
     });
     await expect.poll(async () => await page.locator('.publish-push').getAttribute('data-sync').catch(() => ''), { timeout: 15000 }).toBe('behind');
+    // …and the box SAYS what the press would send: the late source, as an add.
+    await expect.poll(async () => await page.locator('.publish-changes').innerText().catch(() => ''), { timeout: 15000 }).toContain('Late Addition');
+    expect(await page.locator('.publish-changes .diff-row.add').count()).toBe(1);
     // One press catches the registry up, and the bundle carries BOTH sources.
     await page.locator('.publish-push', { hasText: /Publish the update/ }).click();
     await expect.poll(async () => {

@@ -60,12 +60,14 @@ describe('forkOmissions', () => {
     const all = stu.exportAll();
     const trackId = all.tracks[0]!.id;
     const baseSourceId = all.sources.find((s) => s.title === 'Reading One')!.id;
-    expect(forkOmissions(stu.exportAll() as never, trackId, upstream)).toEqual({ edits: 0, removals: 0 });
+    expect(forkOmissions(stu.exportAll() as never, trackId, upstream)).toEqual([]);
     // A typo fix on an upstream reading: still a member, title differs.
     stu.update({ ref: baseSourceId, patch: { title: 'Reading 1' } });
-    expect(forkOmissions(stu.exportAll() as never, trackId, upstream)).toEqual({ edits: 1, removals: 0 });
+    expect(forkOmissions(stu.exportAll() as never, trackId, upstream)).toEqual([
+      { op: 'edit', id: baseSourceId, title: 'Reading 1', detail: 'title: Reading One → Reading 1' },
+    ]);
     // Dropped from the track: upstream lists it, my fork no longer INCLUDES it.
     stu.unlink({ srcType: 'track', srcId: trackId, type: 'INCLUDES', dstType: 'source', dstId: baseSourceId });
-    expect(forkOmissions(stu.exportAll() as never, trackId, upstream)).toEqual({ edits: 0, removals: 1 });
+    expect(forkOmissions(stu.exportAll() as never, trackId, upstream)).toEqual([{ op: 'remove', id: baseSourceId, title: 'Reading One' }]);
   });
 });

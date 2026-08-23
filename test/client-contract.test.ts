@@ -65,6 +65,12 @@ describe('EngineClient contract — both engines, one behavior', () => {
       const meta = await client.publicationMeta('T');
       expect(meta?.contentHash, `${name}: published has a hash`).toMatch(/^[a-f0-9]{64}$/);
       metas.push(meta?.contentHash);
+      // The bundle read the publish box diffs against the registry: the same projection from
+      // both engines, and undefined for an unpublished ref rather than a throw.
+      expect(await client.publication('nope'), `${name}: unpublished bundle is undefined`).toBeUndefined();
+      const bundle = (await client.publication('T')) as { publication: { contentHash: string }; payload: { sources: { title: string }[] } };
+      expect(bundle.publication.contentHash).toBe(meta?.contentHash);
+      expect(bundle.payload.sources.map((s) => s.title)).toEqual(['A']);
     }
     // Same content, same closure → the SAME hash from both engines, or sync-state comparisons
     // between a browser library and a hosted one are meaningless.

@@ -6,6 +6,8 @@ import { unavailable } from '../../lib/capabilities';
 import { hostedIdentity, signInHere, type HostedIdentity } from '../../lib/hosted';
 import { communityOf, setCommunity } from '../../lib/community';
 import { diffUpstream, proposeUpstream, type UpstreamDiff } from '../../lib/propose-upstream';
+import { EMPTY_PAYLOAD, publicationDiff, type DiffPayload, type DiffRow } from '../../lib/publication-diff';
+import { DiffRows } from '../../components/DiffRows';
 import { VisibilitySwitch } from '../../components/VisibilitySwitch';
 import { TrackCommunity } from './TrackCommunity';
 
@@ -109,6 +111,31 @@ export function TrackPublishing({
       live = false;
     };
   }, [client, track.id, track.published, registryHere, epochNudge]);
+
+  // WHAT the push would change: this library's bundle against the registry's current copy,
+  // so "Publish the update" is never a blind press. Nothing on the registry yet → all adds.
+  const [changes, setChanges] = useState<DiffRow[] | undefined>();
+  useEffect(() => {
+    if (mode !== 'publish' || pubId === undefined || registryHere === undefined || registryHere === null || syncState === undefined || syncState === 'current') {
+      setChanges(undefined);
+      return;
+    }
+    let live = true;
+    void (async () => {
+      const local = (await client.publication(track.id)) as { payload: DiffPayload } | undefined;
+      if (local === undefined) return;
+      let remote: DiffPayload = EMPTY_PAYLOAD;
+      if (syncState === 'behind') {
+        const r = await fetch(`${registryHere}/t/${encodeURIComponent(pubId)}.json`, { headers: { accept: 'application/json' } });
+        if (!r.ok) return;
+        remote = ((await r.json()) as { payload: DiffPayload }).payload;
+      }
+      if (live) setChanges(publicationDiff(local.payload, remote));
+    })().catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [client, track.id, mode, pubId, registryHere, syncState]);
 
   const originUrl = track.origin?.url;
   const originId = track.origin?.trackId;
@@ -361,32 +388,38 @@ export function TrackPublishing({
               </p>
             ) : (
               <>
-                <div className="propose-preview-head">
+                <div className="diff-head">
                   Goes to the owner's inbox · {preview.fresh.length}
                   {preview.alreadyPending > 0 ? ` (+${preview.alreadyPending} already waiting)` : ''}
                 </div>
-                <ul>
-                  {preview.fresh.map((i) => (
-                    <li key={`${i.kind}:${i.url ?? i.text}`}>
-                      <span className="propose-kind">{i.kind === 'source' ? 'reading' : 'question'}</span> {i.text}
-                      {i.aboutTitle !== undefined && <em> — {i.kind === 'question' ? 'on' : 'about'} {i.aboutTitle}</em>}
-                    </li>
-                  ))}
-                </ul>
+                <DiffRows
+                  rows={preview.fresh.map((i) => ({
+                    kind: i.kind,
+                    op: 'add' as const,
+                    id: i.url ?? i.text,
+                    label: i.text,
+                    ...(i.aboutTitle !== undefined ? { detail: `${i.kind === 'question' ? 'on' : 'about'} ${i.aboutTitle}` } : {}),
+                  }))}
+                />
               </>
             )}
-            {preview.skipped + preview.edits + preview.removals > 0 && (
-              <p className="settings-meta propose-wont">
-                Stays here — a proposal only adds:{' '}
-                {[
-                  preview.edits > 0 ? `${preview.edits} edit${preview.edits === 1 ? '' : 's'} to readings upstream already has` : undefined,
-                  preview.removals > 0 ? `${preview.removals} reading${preview.removals === 1 ? '' : 's'} you removed` : undefined,
-                  preview.skipped > 0 ? `${preview.skipped} question${preview.skipped === 1 ? '' : 's'} anchored only to your own new material` : undefined,
-                ]
-                  .filter((s) => s !== undefined)
-                  .join(' · ')}
-                .
-              </p>
+            {preview.omissions.length + preview.skippedTexts.length > 0 && (
+              <>
+                <div className="diff-head">Stays here — a proposal only adds · {preview.omissions.length + preview.skippedTexts.length}</div>
+                <DiffRows
+                  rows={[
+                    ...preview.omissions.map((o) => ({
+                      kind: 'source' as const,
+                      op: o.op,
+                      id: o.id,
+                      label: o.title,
+                      ...(o.detail !== undefined ? { detail: o.detail } : {}),
+                      note: o.op === 'edit' ? 'edits do not travel' : 'removals do not travel',
+                    })),
+                    ...preview.skippedTexts.map((t) => ({ kind: 'question' as const, op: 'add' as const, id: t, label: t, note: 'anchored only to your new material' })),
+                  ]}
+                />
+              </>
             )}
           </div>
         )}
@@ -530,6 +563,14 @@ export function TrackPublishing({
             Unpublish
           </button>
         </div>
+        {changes !== undefined && changes.length > 0 && (
+          <div className="publish-changes">
+            <div className="diff-head">
+              {syncState === 'absent' ? 'Goes to the registry' : "Changed since the registry's version"} · {changes.length}
+            </div>
+            <DiffRows rows={changes} />
+          </div>
+        )}
         {collision && (
           <div className="publish-own">
             <p className="settings-meta">
