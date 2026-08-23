@@ -97,7 +97,7 @@ export function TrackCounters({ status }: { status: TrackStatus | undefined }) {
 }
 
 const LABEL: Record<SyncState, string> = {
-  unpublished: 'not published',
+  unpublished: 'unpublished',
   current: 'published',
   ahead: 'unpublished changes',
   behind: 'published · registry is newer',
