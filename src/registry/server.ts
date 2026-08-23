@@ -1538,7 +1538,16 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
         res.end(raw);
         return;
       }
-      const hash = index[id!]!.contentHash;
+      // The page INLINES the built viewer, so the cache key carries the build too: a rebuilt
+      // ui/dist must not keep serving the page it inlined before (it did — every viewer change
+      // needed a registry restart to show on a public page).
+      let built = '';
+      try {
+        built = String(statSync(join(uiDist, 'index.html')).mtimeMs);
+      } catch {
+        /* no viewer built — the fallback page below needs no key */
+      }
+      const hash = `${index[id!]!.contentHash}@${built}`;
       let page = pageCache.get(hash);
       const cachedCsp = pageCspCache.get(hash);
       if (page === undefined) {
