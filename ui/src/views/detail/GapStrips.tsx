@@ -1,14 +1,14 @@
 /**
- * The GAP STRIPS — one labeled drop place per gap. Rendered only while a source drag is in
- * flight (edit mode), and COLLAPSED until the drag actually hovers the gap — a thin hint
- * line marks it; crossing it unfolds the strip.
+ * The GAP STRIPS — the labeled drop places between two sources. Rendered only while a
+ * source drag is in flight (edit mode), and COLLAPSED until the drag actually hovers the gap
+ * — a thin hint line marks it; crossing it unfolds the strips: "reads after ↑" / "reads
+ * between ↑ ↓" / "reads before ↓", the arrows pointing at the neighbouring rows.
  *
- * ONE strip, because a drop MOVES: a gap has exactly one meaning — "it reads here" — both
- * neighbours stated in the middle ("reads between ↑ ↓"), one at the ends. The three-strip
- * menu (after / between / before) was the additive era's, when a drop was a partial
- * statement and you chose which pair; partial statements now live on the source page. A gap
- * that would write nothing (the dragged source's own place, or a spot an every-track
- * relation pins) never unfolds.
+ * Each strip states how strongly the move pins the source: AFTER says only "after the row
+ * above" (it and the row below stay unordered to each other), BEFORE only "before the row
+ * below", BETWEEN both. Every one of them is a MOVE — the dragged source's other in-track
+ * relations go first — so all three are live everywhere but the source's own place and a
+ * spot an every-track relation pins; a gap with nothing sayable never unfolds.
  */
 import { useEffect, useState } from 'react';
 import type { DropTarget } from '../../lib/drag';
@@ -42,10 +42,13 @@ export function GapStrips({ aboveId, belowId, ctx }: { aboveId?: string; belowId
   }, [ctx.active]);
   if (!ctx.active) return null;
 
-  const target: DropTarget = { kind: 'gap', ...(aboveId !== undefined ? { aboveId } : {}), ...(belowId !== undefined ? { belowId } : {}) };
-  // A gap that would WRITE glows brighter — the hint line itself answers "is there a valid
-  // move here?" before you commit to the hover.
-  const anyLive = (aboveId !== undefined || belowId !== undefined) && ctx.wouldWrite(target);
+  const targets: DropTarget[] = [];
+  if (aboveId !== undefined) targets.push({ kind: 'gap', aboveId });
+  if (aboveId !== undefined && belowId !== undefined) targets.push({ kind: 'gap', aboveId, belowId });
+  if (belowId !== undefined) targets.push({ kind: 'gap', belowId });
+  // A gap with at least one strip that would WRITE glows brighter — the hint line itself
+  // answers "is there a valid move here?" before you commit to the hover.
+  const anyLive = targets.some((t) => ctx.wouldWrite(t));
 
   if (!open) {
     // A gap with NOTHING to say never unfolds (inert boxes filled the
@@ -62,14 +65,21 @@ export function GapStrips({ aboveId, belowId, ctx }: { aboveId?: string; belowId
     );
   }
 
-  const strips: { target: DropTarget; label: string; hint: string; cls: string }[] =
-    aboveId !== undefined && belowId !== undefined
-      ? [{ target, label: 'reads between ↑ ↓', hint: `reads after “${ctx.titleOf(aboveId)}” and before “${ctx.titleOf(belowId)}”`, cls: 'between' }]
-      : aboveId !== undefined
-        ? [{ target, label: 'reads after ↑', hint: `reads after “${ctx.titleOf(aboveId)}”`, cls: 'after' }]
-        : belowId !== undefined
-          ? [{ target, label: 'reads before ↓', hint: `reads before “${ctx.titleOf(belowId)}”`, cls: 'before' }]
-          : [];
+  const strips: { target: DropTarget; label: string; hint: string; cls: string }[] = [];
+  if (aboveId !== undefined) {
+    strips.push({ target: { kind: 'gap', aboveId }, label: 'reads after ↑', hint: `reads after “${ctx.titleOf(aboveId)}” — the row below stays unpinned`, cls: 'after' });
+  }
+  if (aboveId !== undefined && belowId !== undefined) {
+    strips.push({
+      target: { kind: 'gap', aboveId, belowId },
+      label: 'reads between ↑ ↓',
+      hint: `reads after “${ctx.titleOf(aboveId)}” and before “${ctx.titleOf(belowId)}”`,
+      cls: 'between',
+    });
+  }
+  if (belowId !== undefined) {
+    strips.push({ target: { kind: 'gap', belowId }, label: 'reads before ↓', hint: `reads before “${ctx.titleOf(belowId)}” — the row above stays unpinned`, cls: 'before' });
+  }
   return (
     <div
       className="gap-strips"
