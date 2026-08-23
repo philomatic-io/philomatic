@@ -6,7 +6,7 @@
  * co-requisites share a row), each source with its passages and the questions they open.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CaretDown, CaretRight, GitBranch, Path } from '@phosphor-icons/react';
+import { CaretDown, CaretRight, GitBranch, GitFork, Path, UsersThree } from '@phosphor-icons/react';
 import { SnippetText } from '../lib/snippet-md';
 import { Icon } from '../components/Icon';
 import { outlineFromBundle, trackOutline } from '../lib/outline';
@@ -135,6 +135,8 @@ export function PublicationPage({ trackId, inline }: { trackId?: string; inline?
   const [workbenchHere, setWorkbenchHere] = useState(false);
   const [me, setMe] = useState<HostedIdentity | undefined>();
   const [community, setCommunity_] = useState<CommunityView | undefined>();
+  /** The registry's word on this track: its owner's handle and the two tallies. */
+  const [regMeta, setRegMeta] = useState<{ owner?: string; followers?: number; forks?: number } | undefined>();
   /** The community tabs: the track, and its two mailboxes. */
   const [tab, setTab] = useState<'track' | 'contributions' | 'questions'>('track');
   /** The frozen header's height, published as a CSS variable so the map can pin directly beneath
@@ -152,6 +154,14 @@ export function PublicationPage({ trackId, inline }: { trackId?: string; inline?
   useEffect(() => {
     if (!window.location.protocol.startsWith('http')) return; // a file:// export has no origin
     let live = true;
+    // Owner and tallies come from the registry's meta probe — the bundle carries neither (a
+    // bundle is a file; who holds it and who follows it are the registry's to know).
+    if (trackId !== undefined) {
+      void fetch(`/t/${encodeURIComponent(trackId)}.json?meta=1`, { headers: { accept: 'application/json' } })
+        .then((r) => (r.ok ? (r.json() as Promise<{ owner?: string; followers?: number; forks?: number }>) : undefined))
+        .then((m) => live && m !== undefined && setRegMeta(m))
+        .catch(() => undefined);
+    }
     void fetch('/index.json')
       .then((r) => (r.ok ? r.json() : undefined))
       .then((j: { registryVersion?: number } | undefined) => {
@@ -176,7 +186,7 @@ export function PublicationPage({ trackId, inline }: { trackId?: string; inline?
     return () => {
       live = false;
     };
-  }, []);
+  }, [trackId]);
 
   useEffect(() => {
     if (inline !== undefined || trackId === undefined) return; // static export: the bundle came baked in
@@ -570,7 +580,20 @@ export function PublicationPage({ trackId, inline }: { trackId?: string; inline?
                   once, so freezing them would spend the top of every screen on them (04). The map freezes below them, at the frozen header's height. */}
               {track?.goal !== undefined && <p className="pub-goal">{track.goal}</p>}
               <div className="pub-meta">
-                {publication.author !== undefined && <span>by {publication.author}</span>}
+                {/* The owner by handle (the registry's word) beats the bundle's free-text author. */}
+                {(regMeta?.owner ?? publication.author) !== undefined && (
+                  <span className="pub-owner">by <strong>{regMeta?.owner ?? publication.author}</strong></span>
+                )}
+                {regMeta?.forks !== undefined && (
+                  <span className="count-pill" title={`${regMeta.forks} ${regMeta.forks === 1 ? 'person has' : 'people have'} forked this track`}>
+                    <GitFork size={12} /> {regMeta.forks} fork{regMeta.forks === 1 ? '' : 's'}
+                  </span>
+                )}
+                {regMeta?.followers !== undefined && (
+                  <span className="count-pill" title={`${regMeta.followers} ${regMeta.followers === 1 ? 'person follows' : 'people follow'} this track`}>
+                    <UsersThree size={12} /> {regMeta.followers} following
+                  </span>
+                )}
                 <span>published {date}</span>
                 <span className="pub-license">{publication.license}</span>
                 {/* The byline reads the MANIFEST, not the track's opt-in field alone —

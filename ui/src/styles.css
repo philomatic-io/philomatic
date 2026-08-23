@@ -2345,11 +2345,16 @@ textarea.detail-field {
 .pub-meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px 16px;
   color: var(--faint);
   font-size: 13px;
   padding-bottom: 20px;
   border-bottom: 1px solid var(--divider);
+}
+.pub-owner strong {
+  color: var(--text);
+  font-weight: 500;
 }
 .pub-license {
   color: var(--accent-soft);
