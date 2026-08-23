@@ -317,7 +317,8 @@ export function localClient(
       const reg = await resolveRegistry();
       if (reg === undefined) throw blocked('registry');
       const url = `${reg.registry}/t/${encodeURIComponent(trackId)}.json`;
-      const bundle = await getJson<unknown>(url);
+      // `?fork=1`: the registry tallies forks at this read — it has no other way to see one.
+      const bundle = await getJson<unknown>(`${url}?fork=1`);
       if (bundle === undefined) throw new Error(`the registry at ${reg.registry} has no track "${trackId}"`);
       const forked = await write(() => engine.importPublication(bundle, { originUrl: url.replace(/\.json$/, '') }));
       await installBundleDefs(bundle);

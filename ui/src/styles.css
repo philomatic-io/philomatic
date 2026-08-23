@@ -3605,8 +3605,7 @@ textarea.raw-edit:focus {
 .journey:not(.editing) :is(.connection-add, .connection-x, .chip-x, .title-pencil, .remove, .tag-add, .path-x, .x-del) {
   display: none !important;
 }
-.edit-toggle,
-.pub-head-btn {
+.edit-toggle {
   flex: none;
   background: none;
   border: 1px solid var(--line);
@@ -3618,13 +3617,11 @@ textarea.raw-edit:focus {
   padding: 0.1rem 0.55rem;
   cursor: pointer;
 }
-.edit-toggle:hover,
-.pub-head-btn:hover {
+.edit-toggle:hover {
   border-color: var(--accent);
   color: var(--text);
 }
-.edit-toggle.on,
-.pub-head-btn.on {
+.edit-toggle.on {
   background: var(--accent);
   border-color: var(--accent);
   color: #15141d;
@@ -5119,35 +5116,45 @@ a.pub-brand:hover {
 .publishing-section {
   margin-bottom: 1rem;
 }
-/* The header's openers for the publishing section. */
+/* The header's openers for the publishing section — ghost buttons beside their pills. */
 .pub-head-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 5px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--accent-soft);
+  font: inherit;
+  font-size: 0.72rem;
+  padding: 3px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pub-head-btn:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.pub-head-btn.on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 /* Under the title: each standing chip with its act beside it. */
 .track-chips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 1rem;
-  margin-top: 0.35rem;
+  gap: 7px;
+  margin-top: 0.4rem;
 }
 .track-chip-pair {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
 }
-.fork-chip {
-  text-decoration: none;
-  white-space: nowrap;
-}
-.fork-chip:hover {
-  border-color: var(--muted);
-}
 .fork-chip.gone {
   color: var(--faint);
   border-style: dashed;
+  cursor: default;
 }
 
 /* Follow, on the public track page. */
@@ -5419,27 +5426,66 @@ a.pub-brand:hover {
 }
 
 /* The publish-state chip: green current, amber ahead, red-ish behind. */
-.pubstate-chip {
+/* The status strip: pills with a dot for standing, ghost openers for the acts. */
+.status-pill {
   display: inline-flex;
   align-items: center;
-  font-size: 0.68rem;
-  letter-spacing: 0.02em;
-  padding: 0.1rem 0.5rem;
+  gap: 6px;
+  font: inherit;
+  font-size: 0.72rem;
+  padding: 3px 10px;
   border-radius: 999px;
-  border: 1px solid transparent;
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+  background: none;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+.status-pill.current {
+  border-color: color-mix(in srgb, var(--ok) 70%, transparent);
+  color: var(--ok);
+}
+.status-pill.ahead,
+.status-pill.behind {
+  border-color: color-mix(in srgb, var(--raised, #d7b26d) 70%, transparent);
+  color: var(--raised, #d7b26d);
+}
+.status-pill.on {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.status-pill:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.status-caret {
+  opacity: 0.7;
+}
+.count-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
   white-space: nowrap;
 }
-.pubstate-chip.current {
-  color: var(--k-concept);
-  border-color: color-mix(in srgb, var(--k-concept) 45%, transparent);
-}
-.pubstate-chip.ahead {
-  color: var(--raised, #d7b26d);
-  border-color: color-mix(in srgb, var(--raised, #d7b26d) 45%, transparent);
-}
-.pubstate-chip.behind {
-  color: var(--k-question);
-  border-color: color-mix(in srgb, var(--k-question) 45%, transparent);
+.strip-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--divider);
+  margin: 0 3px;
+  flex: none;
 }
 
 .cmember-x {

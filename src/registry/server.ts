@@ -62,6 +62,9 @@ export interface RegistryEntry {
   /** Registry-side timestamps: first accepted / last updated. */
   firstSeenAt: number;
   updatedAt: number;
+  /** Registry-side tallies that ride the entry across republish: forks counted at the fork
+   *  read (the registry cannot otherwise see a fork happen). */
+  stats?: { forks: number };
   /** Unpublished by its owner: the NAME and its owner stay on record (a tombstone — nobody
    *  else can take the name, and a fork can still say whose track it was), the bundle does not.
    *  A republish by the owner clears it. Absent from every public listing. */
@@ -923,6 +926,7 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
               },
             }
           : {}),
+        ...(prior?.stats !== undefined ? { stats: prior.stats } : {}),
         firstSeenAt: prior?.firstSeenAt ?? now(),
         updatedAt: now(),
         sources: Array.isArray(payload.sources) ? payload.sources.length : 0,
@@ -1473,6 +1477,9 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
           title: e.title,
           contentHash: e.contentHash,
           updatedAt: e.updatedAt,
+          // The two tallies the track header wears — counts only, never who.
+          followers: (e.community?.followers ?? []).length,
+          forks: e.stats?.forks ?? 0,
           ...(e.author !== undefined ? { author: e.author } : {}),
           ...(ownerAccount !== undefined ? { owner: publicName(ownerAccount) } : {}),
         });
@@ -1502,6 +1509,12 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
         return;
       }
       if (asJson) {
+        // A read that IS a fork says so, and the tally moves — the only way the registry
+        // learns a fork happened, since forking never writes back.
+        if (query.get('fork') !== null) {
+          stone.stats = { forks: (stone.stats?.forks ?? 0) + 1 };
+          saveIndex();
+        }
         res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
         res.end(raw);
         return;

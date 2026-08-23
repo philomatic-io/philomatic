@@ -11,6 +11,7 @@
  * is showing and from nothing else, so a result for the previous track can never leak onto
  * this one (three separate flags did exactly that — "gone" outlived the track it was true of).
  */
+import { GitFork } from '@phosphor-icons/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { communityOf } from '../lib/community';
 import { hostedIdentity } from '../lib/hosted';
@@ -59,12 +60,12 @@ export function ForkChip({ origin, children }: { origin: { trackId: string; url?
   return (
     <span className="track-chip-pair">
       {a?.state === 'gone' ? (
-        <span className="chip fork-chip gone" title={`forked from ${origin.trackId} — the original is no longer on the registry`}>
-          {label} · gone
+        <span className="status-pill fork-chip gone" title={`forked from ${origin.trackId} — the original is no longer on the registry`}>
+          <GitFork size={12} /> {label} · gone
         </span>
       ) : (
-        <a className="chip fork-chip" href={url} target="_blank" rel="noreferrer" title={`the track this was forked from (${origin.trackId}) — open its public page`}>
-          {label}
+        <a className="status-pill fork-chip" href={url} target="_blank" rel="noreferrer" title={`the track this was forked from (${origin.trackId}) — open its public page`}>
+          <GitFork size={12} /> {label}
         </a>
       )}
       {children}
