@@ -62,9 +62,6 @@ export interface RegistryEntry {
   /** Registry-side timestamps: first accepted / last updated. */
   firstSeenAt: number;
   updatedAt: number;
-  /** Registry-side tallies that ride the entry across republish: forks counted at the fork
-   *  read (the registry cannot otherwise see a fork happen). */
-  stats?: { forks: number };
   /** Unpublished by its owner: the NAME and its owner stay on record (a tombstone — nobody
    *  else can take the name, and a fork can still say whose track it was), the bundle does not.
    *  A republish by the owner clears it. Absent from every public listing. */
@@ -95,6 +92,10 @@ export interface CommunityState {
   /** FOLLOWERS: accounts watching this track, each with the version
    *  they last acknowledged — the inbox cursor. Never served publicly. */
   followers?: { accountId: string; sawHash: string }[];
+  /** FORKERS: accounts holding a fork of this track — registered by the fork itself, from its
+   *  own lineage, the first time its owner opens it (the registry cannot see a fork happen;
+   *  the fork can say so). One entry per account. Never served publicly; the count is. */
+  forkers?: { accountId: string; at: number }[];
 }
 
 export interface CommunityMember {
@@ -926,7 +927,6 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
               },
             }
           : {}),
-        ...(prior?.stats !== undefined ? { stats: prior.stats } : {}),
         firstSeenAt: prior?.firstSeenAt ?? now(),
         updatedAt: now(),
         sources: Array.isArray(payload.sources) ? payload.sources.length : 0,
@@ -1127,6 +1127,31 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
     // version last acknowledged — which is the inbox cursor: /account/following answers "what
     // moved since you looked", and marking seen advances it. Store-and-forward, like the
     // mailbox: the registry never reaches into a graph.
+    // A fork REGISTERS itself: "I hold a fork of this" — from the fork's own lineage, sent by
+    // its header whenever it renders on this origin. Idempotent per account, so a fork opened
+    // a hundred times is one fork; a fork made before this existed counts itself on its next
+    // open. Signed-in only: an anonymous fork has no one to be counted as.
+    const forks = /^\/t\/([^/]+)\/forks$/.exec(path);
+    if (forks !== null && method === 'POST') {
+      const entry = index[forks[1]!];
+      const account = sessionAccount(req);
+      if (!live(entry)) {
+        sendJson(res, 404, { error: 'no such track' });
+        return;
+      }
+      if (account === undefined) {
+        sendJson(res, 401, { error: 'sign in to be counted' });
+        return;
+      }
+      const fc = (entry.community ??= {});
+      if (!(fc.forkers ?? []).some((f) => f.accountId === account.id)) {
+        fc.forkers = [...(fc.forkers ?? []), { accountId: account.id, at: now() }];
+        saveIndex();
+      }
+      sendJson(res, 200, { forks: fc.forkers!.length });
+      return;
+    }
+
     const follow = /^\/t\/([^/]+)\/follow$/.exec(path);
     if (follow !== null && method === 'POST') {
       const entry = index[follow[1]!];
@@ -1479,7 +1504,7 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
           updatedAt: e.updatedAt,
           // The two tallies the track header wears — counts only, never who.
           followers: (e.community?.followers ?? []).length,
-          forks: e.stats?.forks ?? 0,
+          forks: (e.community?.forkers ?? []).length,
           ...(e.author !== undefined ? { author: e.author } : {}),
           ...(ownerAccount !== undefined ? { owner: publicName(ownerAccount) } : {}),
         });
@@ -1509,12 +1534,6 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
         return;
       }
       if (asJson) {
-        // A read that IS a fork says so, and the tally moves — the only way the registry
-        // learns a fork happened, since forking never writes back.
-        if (query.get('fork') !== null) {
-          stone.stats = { forks: (stone.stats?.forks ?? 0) + 1 };
-          saveIndex();
-        }
         res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
         res.end(raw);
         return;

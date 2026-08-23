@@ -39,6 +39,12 @@ async function probe(url: string, trackId: string): Promise<Upstream> {
   const mine = community?.owner === true || (meta?.owner !== undefined && meta.owner === me?.account?.username);
   if (mine) return { url, state: 'mine' };
   if (meta === null || meta?.gone === true) return { url, state: 'gone', ...(owner !== undefined ? { owner } : {}) };
+  // Someone else's, on this registry, and I am signed in: say so — the registry cannot see a
+  // fork happen, so the fork counts itself (idempotent per account; a fork made before the
+  // count existed counts itself the first time it is opened).
+  if (meta !== undefined && sameOrigin && me?.signedIn === true) {
+    void fetch(`/t/${encodeURIComponent(trackId)}/forks`, { method: 'POST' }).catch(() => undefined);
+  }
   return { url, state: meta === undefined ? 'unknown' : 'theirs', ...(owner !== undefined ? { owner } : {}) };
 }
 

@@ -973,8 +973,7 @@ export function createIngestServer(opts: ServerOptions = {}): Server {
       if (!trackId) throw new IngestError(400, 'trackId (string) is required');
       let upstream: Response;
       try {
-        // `?fork=1`: the registry tallies forks at this read — it has no other way to see one.
-        upstream = await fetch(`${registryUrl}/t/${encodeURIComponent(trackId)}.json?fork=1`, { signal: AbortSignal.timeout(15000) });
+        upstream = await fetch(`${registryUrl}/t/${encodeURIComponent(trackId)}.json`, { signal: AbortSignal.timeout(15000) });
       } catch {
         throw new IngestError(502, `can't reach the registry at ${registryUrl}`);
       }
