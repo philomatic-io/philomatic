@@ -154,14 +154,6 @@ export function PublicationPage({ trackId, inline }: { trackId?: string; inline?
   useEffect(() => {
     if (!window.location.protocol.startsWith('http')) return; // a file:// export has no origin
     let live = true;
-    // Owner and tallies come from the registry's meta probe — the bundle carries neither (a
-    // bundle is a file; who holds it and who follows it are the registry's to know).
-    if (trackId !== undefined) {
-      void fetch(`/t/${encodeURIComponent(trackId)}.json?meta=1`, { headers: { accept: 'application/json' } })
-        .then((r) => (r.ok ? (r.json() as Promise<{ owner?: string; followers?: number; forks?: number }>) : undefined))
-        .then((m) => live && m !== undefined && setRegMeta(m))
-        .catch(() => undefined);
-    }
     void fetch('/index.json')
       .then((r) => (r.ok ? r.json() : undefined))
       .then((j: { registryVersion?: number } | undefined) => {
@@ -186,7 +178,22 @@ export function PublicationPage({ trackId, inline }: { trackId?: string; inline?
     return () => {
       live = false;
     };
-  }, [trackId]);
+  }, []);
+  // Owner and tallies come from the registry's meta probe — the bundle carries neither (a
+  // bundle is a file; who holds it and who follows it are the registry's to know). Keyed on
+  // the BUNDLE's id: the registry's own page hands the bundle in inline, with no trackId prop.
+  const pubTrackId = bundle?.publication.trackId;
+  useEffect(() => {
+    if (pubTrackId === undefined || !window.location.protocol.startsWith('http')) return;
+    let live = true;
+    void fetch(`/t/${encodeURIComponent(pubTrackId)}.json?meta=1`, { headers: { accept: 'application/json' } })
+      .then((r) => (r.ok ? (r.json() as Promise<{ owner?: string; followers?: number; forks?: number }>) : undefined))
+      .then((m) => live && m !== undefined && setRegMeta(m))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [pubTrackId]);
 
   useEffect(() => {
     if (inline !== undefined || trackId === undefined) return; // static export: the bundle came baked in
