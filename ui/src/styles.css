@@ -2352,6 +2352,16 @@ textarea.detail-field {
   padding-bottom: 20px;
   border-bottom: 1px solid var(--divider);
 }
+/* The count riding a toolbar button: Follow · 3, Fork · 1. */
+.pub-count {
+  display: inline-block;
+  margin-left: 0.45rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
 .pub-owner strong {
   color: var(--text);
   font-weight: 500;

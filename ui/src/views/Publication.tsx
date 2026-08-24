@@ -6,7 +6,7 @@
  * co-requisites share a row), each source with its passages and the questions they open.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CaretDown, CaretRight, GitBranch, GitFork, Path, UsersThree } from '@phosphor-icons/react';
+import { CaretDown, CaretRight, GitBranch, Path } from '@phosphor-icons/react';
 import { SnippetText } from '../lib/snippet-md';
 import { Icon } from '../components/Icon';
 import { outlineFromBundle, trackOutline } from '../lib/outline';
@@ -17,7 +17,7 @@ import { scopeOf } from '../lib/map-scope';
 import { QuestionsTab, usePubCommunity } from './PubTabs';
 import { ContributeView } from './ContributeView';
 import { ContributeIcon } from '../components/ContributeIcon';
-import { AccountControl } from '../components/AccountControl';
+import { AccountControl, SignInModal } from '../components/AccountControl';
 import { MyLibraryLink } from '../components/MyLibraryLink';
 import type { HostedIdentity } from '../lib/hosted';
 import { communityOf, setFollow, type CommunityView } from '../lib/community';
@@ -137,6 +137,8 @@ export function PublicationPage({ trackId, inline }: { trackId?: string; inline?
   const [community, setCommunity_] = useState<CommunityView | undefined>();
   /** The registry's word on this track: its owner's handle and the two tallies. */
   const [regMeta, setRegMeta] = useState<{ owner?: string; followers?: number; forks?: number } | undefined>();
+  /** Follow while signed out asks for the sign-in — the same pane every other door opens. */
+  const [signInOpen, setSignInOpen] = useState(false);
   /** The community tabs: the track, and its two mailboxes. */
   const [tab, setTab] = useState<'track' | 'contributions' | 'questions'>('track');
   /** The frozen header's height, published as a CSS variable so the map can pin directly beneath
@@ -527,21 +529,40 @@ export function PublicationPage({ trackId, inline }: { trackId?: string; inline?
           {/* FOLLOW: hear when this track moves — an inbox item in
               your workbench. Members follow by default on join; this is the way in for everyone
               else, and the way out for anyone. Signed-in only; the server enforces visibility. */}
-          {me?.signedIn === true && community !== undefined && (
+          {/* Follow wears its count and shows to everyone the registry answers for; signed out,
+              the press opens the sign-in rather than hiding the button. */}
+          {regMeta !== undefined && (
             <button
-              className={community.following === true ? 'pub-follow on' : 'pub-follow'}
-              title={community.following === true ? 'stop hearing about updates to this track' : 'get an inbox item when this track changes'}
+              className={community?.following === true ? 'pub-follow on' : 'pub-follow'}
+              title={
+                me?.signedIn !== true
+                  ? 'sign in to get an inbox item when this track changes'
+                  : community?.following === true
+                    ? 'stop hearing about updates to this track'
+                    : 'get an inbox item when this track changes'
+              }
               onClick={() => {
-                void setFollow(publication.trackId, { follow: community.following !== true })
-                  .then((r) => setCommunity_({ ...community, following: r.following }))
+                if (me?.signedIn !== true || community === undefined) {
+                  setSignInOpen(true);
+                  return;
+                }
+                const follow = community.following !== true;
+                void setFollow(publication.trackId, { follow })
+                  .then((r) => {
+                    setCommunity_({ ...community, following: r.following });
+                    setRegMeta((m) => (m?.followers === undefined ? m : { ...m, followers: Math.max(0, m.followers + (r.following ? 1 : -1)) }));
+                  })
                   .catch(() => undefined);
               }}
             >
-              {community.following === true ? '✓ Following' : 'Follow'}
+              {community?.following === true ? '✓ Following' : 'Follow'}
+              {regMeta.followers !== undefined && <span className="pub-count">{regMeta.followers}</span>}
             </button>
           )}
+          {signInOpen && me !== undefined && <SignInModal identity={me} onClose={() => setSignInOpen(false)} />}
           <button className="pub-fork top" title={FORK_TITLE} onClick={fork}>
             <GitBranch size={14} /> Fork
+            {regMeta?.forks !== undefined && <span className="pub-count">{regMeta.forks}</span>}
           </button>
           {/* WHO you are, top right, same control as everywhere: sign in —
               returning here — or your initial, linking to the account page. Only where the origin
@@ -590,16 +611,6 @@ export function PublicationPage({ trackId, inline }: { trackId?: string; inline?
                 {/* The owner by handle (the registry's word) beats the bundle's free-text author. */}
                 {(regMeta?.owner ?? publication.author) !== undefined && (
                   <span className="pub-owner">by <strong>{regMeta?.owner ?? publication.author}</strong></span>
-                )}
-                {regMeta?.forks !== undefined && (
-                  <span className="count-pill" title={`${regMeta.forks} ${regMeta.forks === 1 ? 'person has' : 'people have'} forked this track`}>
-                    <GitFork size={12} /> {regMeta.forks} fork{regMeta.forks === 1 ? '' : 's'}
-                  </span>
-                )}
-                {regMeta?.followers !== undefined && (
-                  <span className="count-pill" title={`${regMeta.followers} ${regMeta.followers === 1 ? 'person follows' : 'people follow'} this track`}>
-                    <UsersThree size={12} /> {regMeta.followers} following
-                  </span>
                 )}
                 <span>published {date}</span>
                 <span className="pub-license">{publication.license}</span>

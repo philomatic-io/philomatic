@@ -42,8 +42,10 @@ describe.runIf(uiSmokeReady())('fork hand-off', () => {
     expect(await page.locator('.reg-mylib').getAttribute('href')).toBe('/app');
     // The byline names the owner by handle and wears the registry's tallies — on the
     // registry's OWN page, where the bundle arrives inline and no track id is passed.
-    await expect.poll(async () => await page.locator('.pub-meta').innerText().catch(() => ''), { timeout: 15000 }).toContain('following');
-    expect(await page.locator('.pub-owner').innerText()).toContain('by ');
+    await expect.poll(async () => await page.locator('.pub-owner').innerText().catch(() => ''), { timeout: 15000 }).toContain('by ');
+    // The counts ride the buttons — signed OUT too, where Follow opens the sign-in.
+    await expect.poll(async () => await page.locator('.pub-follow .pub-count').count(), { timeout: 15000 }).toBe(1);
+    expect(await page.locator('.pub-fork.top .pub-count').count()).toBe(1);
     await page.waitForSelector('.pub-fork.top', { timeout: 15000 });
     // The probe needs a beat; then the button should NAVIGATE, not download.
     await page.waitForTimeout(800);
