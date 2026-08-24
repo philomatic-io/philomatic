@@ -1,12 +1,15 @@
 /**
- * The GAP STRIPS — the labeled drop places between two
- * sources. Rendered only while a source drag is in flight (edit mode), and COLLAPSED until
- * the drag actually hovers the gap (every gap open at once was too many
- * boxes) — a thin hint line marks the gap; crossing it unfolds the strips: "reads after ↑" /
- * "reads between ↑ ↓" / "reads before ↓", the arrows pointing at the neighbouring rows.
- * Each strip IS its meaning — the drop writes exactly what the label says (drops assert,
- * badges retract). Strips that would write nothing (they name the dragged source, the
- * relation already exists, or it would loop) keep their place but go light and inert.
+ * The GAP STRIPS — the labeled drop places between two sources. Rendered only while a
+ * source drag is in flight (edit mode), and COLLAPSED until the drag actually hovers the gap
+ * — a thin hint line marks it; crossing it unfolds the strips: "reads after ↑" / "reads
+ * between ↑ ↓" / "reads before ↓", the arrows pointing at the neighbouring rows.
+ *
+ * Each strip IS its meaning — the drop writes exactly what the label says, additively: AFTER
+ * says only "after the row above" (it and the row below stay unpinned to each other), BEFORE
+ * only "before the row below", BETWEEN both. Drops assert; the row's ledger chips retract.
+ * A strip that would write nothing (it names the dragged source, the relation already
+ * exists, or it would loop against what is asserted) does not render; a gap with nothing
+ * sayable never unfolds.
  */
 import { useEffect, useState } from 'react';
 import type { DropTarget } from '../../lib/drag';
@@ -44,8 +47,8 @@ export function GapStrips({ aboveId, belowId, ctx }: { aboveId?: string; belowId
   if (aboveId !== undefined) targets.push({ kind: 'gap', aboveId });
   if (aboveId !== undefined && belowId !== undefined) targets.push({ kind: 'gap', aboveId, belowId });
   if (belowId !== undefined) targets.push({ kind: 'gap', belowId });
-  // A gap with at least one strip that would WRITE glows brighter — the
-  // hint line itself answers "is there a valid move here?" before you commit to the hover.
+  // A gap with at least one strip that would WRITE glows brighter — the hint line itself
+  // answers "is there a valid move here?" before you commit to the hover.
   const anyLive = targets.some((t) => ctx.wouldWrite(t));
 
   if (!open) {
@@ -65,7 +68,7 @@ export function GapStrips({ aboveId, belowId, ctx }: { aboveId?: string; belowId
 
   const strips: { target: DropTarget; label: string; hint: string; cls: string }[] = [];
   if (aboveId !== undefined) {
-    strips.push({ target: { kind: 'gap', aboveId }, label: 'reads after ↑', hint: `reads after “${ctx.titleOf(aboveId)}”`, cls: 'after' });
+    strips.push({ target: { kind: 'gap', aboveId }, label: 'reads after ↑', hint: `reads after “${ctx.titleOf(aboveId)}” — the row below stays unpinned`, cls: 'after' });
   }
   if (aboveId !== undefined && belowId !== undefined) {
     strips.push({
@@ -76,7 +79,7 @@ export function GapStrips({ aboveId, belowId, ctx }: { aboveId?: string; belowId
     });
   }
   if (belowId !== undefined) {
-    strips.push({ target: { kind: 'gap', belowId }, label: 'reads before ↓', hint: `reads before “${ctx.titleOf(belowId)}”`, cls: 'before' });
+    strips.push({ target: { kind: 'gap', belowId }, label: 'reads before ↓', hint: `reads before “${ctx.titleOf(belowId)}” — the row above stays unpinned`, cls: 'before' });
   }
   return (
     <div

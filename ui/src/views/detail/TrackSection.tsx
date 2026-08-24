@@ -217,20 +217,17 @@ export function TrackSection({
       try {
         await applyPlan(client, plan);
       } catch {
-        throw new Error('That ordering would loop back on itself — remove one of the source’s existing relations first (its circles in edit mode)');
+        throw new Error('That ordering would loop back on itself — hover the source and × the relation that pins it first');
       }
       return { label: 'arrange sources', invert: () => applyPlan(client, invert(plan)) };
     }, label);
   };
-  /** The relation circles' ×: cut exactly one in-context PRECEDES edge, undoably.
-   *  This is the toast's promised fix for a loop refusal, and the only remover of accidental
-   *  or multi-relations — drops assert, badges retract. */
+  /** A ledger chip's ×: cut exactly one PRECEDES relation, as stored, undoably. */
   const cutPrecedes = (srcId: string, dstId: string) => {
     const plan = planCutPrecedes({ ...track, precedes: track.precedes ?? [] }, srcId, dstId);
     if (isEmpty(plan)) return;
-    // When the cut takes a source's LAST ordering it goes unordered and SINKS to the end of
-    // its group (the standing sort rule) — say so, or the move reads as removal (it
-    // report: "it removes the source from the track view").
+    // When the cut takes a source's LAST ordering it goes unordered and sinks to the end of
+    // its group (the standing sort rule) — say so, or the move reads as removal.
     const remaining = (track.precedes ?? []).filter((p) => !(p.srcId === srcId && p.dstId === dstId));
     const sank = [srcId, dstId]
       .filter((id) => !remaining.some((p) => p.srcId === id || p.dstId === id))
@@ -241,22 +238,24 @@ export function TrackSection({
       return { label: 'remove ordering', invert: () => applyPlan(client, invert(plan)) };
     }, `“${titleOf(dstId)}” no longer reads after “${titleOf(srcId)}” ✓${note}`);
   };
-  /** One badge per DIRECT edge touching the row: `(n→)` = reads after step n,
-   *  `(→n)` = reads before step n. Numbers are the page's own (`numberOf`, unique). */
-  type OrderBadge = { key: string; n?: number; title: string; onCut: () => void };
-  /** ONE mark per relation, on the PREDECESSOR only (both-ends badges
-   *  doubled every fact) — `↓②` in the gutter under row 1's own circle reads "1 comes before
-   *  2", aligned with the numbers it references. Deduped by partner (a library can hold the
-   *  same pair twice from older write paths; one × cuts them all), lowest number first,
-   *  stale partners (not on the track — no number) last. */
+  type OrderBadge = { key: string; dir: 'after' | 'before'; n?: number; title: string; onCut: () => void };
+  /** The row's whole ledger: every relation touching it, in BOTH directions — `↑n` for each
+   *  predecessor (reads after n), `↓n` for each successor (reads before n). Deduped by
+   *  partner and direction (a library can hold a pair twice from older write paths; one ×
+   *  cuts them all), predecessors first, lowest step first, stale partners last. */
   const orderBadgesOf = (sid: string): OrderBadge[] => {
-    const byPartner = new Map<string, OrderBadge>();
+    const byKey = new Map<string, OrderBadge>();
     for (const p of track.precedes ?? []) {
-      if (p.srcId !== sid || p.dstId === sid || byPartner.has(p.dstId)) continue;
-      const n = vm.numberOf[p.dstId];
-      byPartner.set(p.dstId, { key: p.dstId, ...(n !== undefined ? { n } : {}), title: titleOf(p.dstId), onCut: () => cutPrecedes(p.srcId, p.dstId) });
+      if (p.srcId === p.dstId) continue;
+      const dir: OrderBadge['dir'] | undefined = p.dstId === sid ? 'after' : p.srcId === sid ? 'before' : undefined;
+      if (dir === undefined) continue;
+      const partner = dir === 'after' ? p.srcId : p.dstId;
+      const key = `${dir}:${partner}`;
+      if (byKey.has(key)) continue;
+      const n = vm.numberOf[partner];
+      byKey.set(key, { key, dir, ...(n !== undefined ? { n } : {}), title: titleOf(partner), onCut: () => cutPrecedes(p.srcId, p.dstId) });
     }
-    return [...byPartner.values()].sort((a, b) => (a.n ?? Infinity) - (b.n ?? Infinity) || a.title.localeCompare(b.title));
+    return [...byKey.values()].sort((a, b) => (a.dir === b.dir ? 0 : a.dir === 'after' ? -1 : 1) || (a.n ?? Infinity) - (b.n ?? Infinity) || a.title.localeCompare(b.title));
   };
   const dragCtx: GapDragCtx | undefined = editing
     ? {

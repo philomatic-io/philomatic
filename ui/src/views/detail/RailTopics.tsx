@@ -47,8 +47,8 @@ export function RailTopics({
   /** Present → EDIT MODE drag: rows drag as `{from:'group'}`, gap strips render
    *  between them while a drag is in flight, and row navigation is off. */
   dragCtx?: GapDragCtx;
-  /** Present → the relation circles per row. */
-  orderBadgesOf?: (sourceId: string) => { key: string; n?: number; title: string; onCut: () => void }[];
+  /** Present → each row's order ledger, shown on hover. */
+  orderBadgesOf?: (sourceId: string) => { key: string; dir: 'after' | 'before'; n?: number; title: string; onCut: () => void }[];
 }) {
   return (
     <div className="rail-topics">

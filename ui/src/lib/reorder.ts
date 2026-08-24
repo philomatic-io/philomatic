@@ -140,8 +140,10 @@ export function planMove(track: TrackOrder, sourceId: string, dir: -1 | 1): Plan
  * PAIRWISE ordering: assert exactly these
  * PRECEDES pairs, in this track's context, skipping self-pairs and ones already asserted.
  * Never retracts anything — in a partial order, position is derived from relations, so a
- * drop adds meaning and only a badge × removes it. A pair that would contradict existing
- * order is the ENGINE's refusal (per-context cycle guard), not this function's.
+ * drop adds meaning and only a ledger chip's × removes it (a move-that-retracts was tried
+ * and retired: with the ledger in hand, pruning by × is the clearer act). A pair that would
+ * contradict existing order is the ENGINE's refusal (per-context cycle guard), not this
+ * function's.
  */
 export function planPair(track: TrackOrder, pairs: readonly { srcId: string; dstId: string }[]): Plan {
   const have = new Set(track.precedes.map((p) => `${p.srcId}>${p.dstId}`));

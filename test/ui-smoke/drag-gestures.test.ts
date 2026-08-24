@@ -38,7 +38,7 @@ async function stack() {
   await post('/link', { srcType: 'source', srcId: idOf('Beta'), type: 'PRECEDES', dstType: 'source', dstId: idOf('Gamma') });
   const edges = async () => {
     const g = (await (await fetch(`${app}/graph`)).json()) as { edges: { srcId: string; dstId: string; type: string }[] };
-    return g.edges.filter((e) => e.type === 'PRECEDES').map((e) => `${e.srcId}>${e.dstId}`).sort();
+    return g.edges.filter((e) => e.type === 'PRECEDES').map((e) => `${e.srcId}>${e.dstId}${(e as { trackContextId?: string }).trackContextId !== undefined ? ':ctx' : ''}`).sort();
   };
   const abouts = async (sid: string) => {
     const g = (await (await fetch(`${app}/graph`)).json()) as { edges: { srcId: string; type: string }[] };
@@ -62,7 +62,7 @@ async function openEditing(app: string) {
 }
 
 describe.runIf(uiSmokeReady())('drag gestures (DR-S5)', () => {
-  it('gap strips: additive pairwise drops, folding hints, no-nav, one-undo', async () => {
+  it('gap strips: an untouched source drops in cleanly, folding hints, no-nav, one-undo', async () => {
     const { app, idOf, edges } = await stack();
     const { b, page } = await openEditing(app);
     const before = await edges();
@@ -84,15 +84,16 @@ describe.runIf(uiSmokeReady())('drag gestures (DR-S5)', () => {
     await page.waitForTimeout(200);
     expect(await page.locator('.detail .gap-strip.off').count(), 'inert strips never render').toBe(0);
 
-    // Drop on the first live strip; exactly the strip's edges land, additively.
+    // Drop on the first live strip; a source with no relations has nothing to move, so
+    // exactly the strip's edges land and everything else stands.
     const strip = page.locator('.detail .gap-strip').first();
     await strip.dispatchEvent('dragover', { dataTransfer: dt });
     await strip.dispatchEvent('drop', { dataTransfer: dt });
     await row.dispatchEvent('dragend', { dataTransfer: dt });
     await page.waitForTimeout(600);
     const after = await edges();
-    expect(after.length, 'drop asserted, nothing retracted').toBeGreaterThan(before.length);
-    expect(before.every((e) => after.includes(e)), 'additive: old pairs survive').toBe(true);
+    expect(after.length, 'the drop asserted; nothing to retract').toBeGreaterThan(before.length);
+    expect(before.every((e) => after.includes(e)), 'old pairs survive an untouched drop').toBe(true);
     expect(after.some((e) => e.includes(idOf('Loose'))), 'the dragged source gained the relation').toBe(true);
 
     // ONE Ctrl+Z reverts the whole gesture.
@@ -102,20 +103,59 @@ describe.runIf(uiSmokeReady())('drag gestures (DR-S5)', () => {
     await b.close();
   }, 120000);
 
-  it('order chips cut AS STORED (global and in-context), with undo round-trip', async () => {
+  it('a drop ADDS: the dragged source keeps its relations; pruning is the ledger chip, one undo each', async () => {
+    const { app, idOf, edges } = await stack();
+    const { b, page } = await openEditing(app);
+    const before = await edges(); // Alpha>Beta in-context, Beta>Gamma every-track
+
+    // The ledger stays out of the way until a row is hovered.
+    expect(await page.locator('.order-chips').first().evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
+
+    const beta = page.locator('.detail .rail-topic-source', { hasText: 'Beta Book' }).first();
+    const dt = await page.evaluateHandle(() => new DataTransfer());
+    await beta.dispatchEvent('dragstart', { dataTransfer: dt });
+    await page.waitForTimeout(150);
+    const hint = page.locator('.detail .gap-hint.live').first();
+    await hint.dispatchEvent('dragover', { dataTransfer: dt });
+    await page.waitForTimeout(200);
+    const strip = page.locator('.detail .gap-strip').first();
+    await strip.dispatchEvent('dragover', { dataTransfer: dt });
+    await strip.dispatchEvent('drop', { dataTransfer: dt });
+    await beta.dispatchEvent('dragend', { dataTransfer: dt });
+    await page.waitForTimeout(600);
+
+    const after = await edges();
+    expect(after.length, 'the drop asserted').toBeGreaterThan(before.length);
+    expect(before.every((e) => after.includes(e)), 'and retracted nothing — Alpha>Beta and Beta>Gamma both stand').toBe(true);
+    expect(after.some((e) => e.includes(idOf('Beta'))), 'the dragged source gained a relation').toBe(true);
+
+    await page.keyboard.press('Control+z');
+    await page.waitForTimeout(600);
+    expect(await edges(), 'one undo restores the exact prior order').toEqual(before);
+    await b.close();
+  }, 120000);
+
+  it('the order ledger: hover a row in edit mode → every relation as ↑/↓ chips; × cuts one, as stored; one undo', async () => {
     const { app, edges } = await stack();
     const { b, page } = await openEditing(app);
-    const before = await edges();
+    const before = await edges(); // Alpha>Beta in-context, Beta>Gamma every-track
 
-    // Beta wears a ↓ chip for its GLOBAL pair (Beta>Gamma, no context) — the shape that
-    // that makes a stored-shape-blind delete miss while the toast celebrates.
+    // Beta reads after Alpha (↑1) and before Gamma (↓3): both directions, on hover only.
     const beta = page.locator('.detail .rail-topic-source', { hasText: 'Beta Book' }).first();
-    await beta.locator('.gut-rel').first().hover();
-    await beta.locator('.gut-x').first().click();
+    expect(await beta.locator('.order-chips').count(), 'the ledger is in the row').toBe(1);
+    expect(await beta.locator('.order-chips').evaluate((el) => getComputedStyle(el).opacity), 'hidden until hovered').toBe('0');
+    await beta.hover();
+    await expect.poll(async () => await beta.locator('.order-chips').evaluate((el) => getComputedStyle(el).opacity), { timeout: 5000 }).toBe('1');
+    expect(await beta.locator('.gut-rel.after').count(), 'one predecessor').toBe(1);
+    expect(await beta.locator('.gut-rel.before').count(), 'one successor').toBe(1);
+
+    // The × on the every-track chip cuts that pair AS STORED (context-free), nothing else.
+    await beta.locator('.gut-rel.before').hover();
+    await beta.locator('.gut-rel.before .gut-x').click();
     await page.waitForTimeout(600);
     const cut = await edges();
-    expect(cut.length, 'the × actually removed one pair').toBe(before.length - 1);
-
+    expect(cut.length, 'exactly one pair gone').toBe(before.length - 1);
+    expect(cut.every((e) => before.includes(e)), 'and nothing else changed').toBe(true);
     await page.keyboard.press('Control+z');
     await page.waitForTimeout(600);
     expect(await edges(), 'undo restores the pair in its stored shape').toEqual(before);

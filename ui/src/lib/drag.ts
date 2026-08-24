@@ -6,12 +6,12 @@
  * exhaustively, and everything comes back as a lib/reorder `Plan`, whose inverse is the whole
  * gesture rather than one edge of it.
  *
- * The model: reading order is a PARTIAL ORDER, not a chain. In a
- * partial order a source doesn't OWN a location — its position is derived from its relations.
- * So a drop ASSERTS relations (additively, one labeled strip = one meaning), badges RETRACT
- * them (planCutPrecedes), and nothing ever rewrites the whole ordering. A drop that would
+ * The model: reading order is a PARTIAL ORDER, not a chain. In a partial order a source
+ * doesn't OWN a location — its position is derived from its relations. So a drop ASSERTS
+ * relations (additively, one labeled strip = one meaning) and the row's ledger chips RETRACT
+ * them (planCutPrecedes); nothing ever rewrites the whole ordering. A drop that would
  * contradict existing order is not resolved here — the engine's per-context cycle guard
- * refuses it at the seam, and the caller's toast names the conflict.
+ * refuses it at the seam, and the caller's toast points at the ledger.
  *
  * Standing rulings that carry over:
  *  - A source dragged out of a concept group KEEPS its concepts — drags are additive;
@@ -21,6 +21,9 @@
  * Retired with the chain (deliberately): "order only against an ordered neighbour". A
  * pairwise edge PLACES both its ends — dropping "after A" when A was unordered simply makes
  * A part of the order too, which is what the labeled strip says it does.
+ * Tried and retired (deliberately): a drop that MOVES, retracting the source's other in-track
+ * relations first. With the ledger showing every relation and a × on each, pruning by hand is
+ * the clearer act; a drag that silently unpinned things surprised more than it helped.
  */
 import { merge, planAbout, planAdd, planPair, type Plan, type TrackOrder } from './reorder';
 

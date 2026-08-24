@@ -6,21 +6,22 @@
  * only have to prove the wiring produces the right (item, target).
  *
  * The model is PAIRWISE and purely additive: gap strips assert individual PRECEDES edges,
- * nothing rewrites the ordering, and contradictions are the engine's cycle guard's to
- * refuse — not these rules'.
+ * the row's ledger chips retract them, nothing rewrites the ordering, and contradictions are
+ * the engine's cycle guard's to refuse — not these rules'.
  */
 import { describe, expect, it } from 'vitest';
 import { resolveDrop, wouldCycle, type DragItem, type DropTarget } from '../ui/src/lib/drag';
 import { invert, isEmpty, planCutPrecedes, planPair, type Plan } from '../ui/src/lib/reorder';
 
-/** a → b → c ordered; `loose` is a member no edge touches; `outside` is not a member. */
+/** a → b → c ordered IN THIS TRACK's context; `loose` is a member no edge touches;
+ *  `outside` is not a member. */
 const TRACK = {
   id: 'syl',
   sourceIds: ['a', 'b', 'c', 'loose'],
   sourceLevels: [['a'], ['b'], ['c']],
   precedes: [
-    { srcId: 'a', dstId: 'b' },
-    { srcId: 'b', dstId: 'c' },
+    { srcId: 'a', dstId: 'b', trackContextId: 'syl' },
+    { srcId: 'b', dstId: 'c', trackContextId: 'syl' },
   ],
 };
 
@@ -33,7 +34,7 @@ const gap = (aboveId?: string, belowId?: string): DropTarget => ({ kind: 'gap', 
 /** The PRECEDES pairs a plan ends up asserting, as "x>y". */
 const asserted = (p: Plan) => p.link.filter((e) => e.type === 'PRECEDES').map((e) => `${e.srcId}>${e.dstId}`);
 
-describe('resolveDrop — gap strips (pairwise, ADDITIVE — R1, 2026-08-14)', () => {
+describe('resolveDrop — gap strips (pairwise, ADDITIVE — the ledger retracts)', () => {
   it('the AFTER strip (below a source) asserts exactly one pair: neighbour precedes dragged', () => {
     expect(asserted(drop(src('loose'), gap('a')))).toEqual(['a>loose']);
   });
@@ -46,7 +47,7 @@ describe('resolveDrop — gap strips (pairwise, ADDITIVE — R1, 2026-08-14)', (
     expect(asserted(drop(src('loose'), gap('a', 'b')))).toEqual(['a>loose', 'loose>b']);
   });
 
-  it('NOTHING is ever retracted — a drop adds meaning; removal is the badge ×', () => {
+  it('NOTHING is ever retracted — a drop adds meaning; removal is the ledger chip ×', () => {
     for (const t of [gap('a'), gap(undefined, 'c'), gap('a', 'b')]) {
       expect(drop(src('loose'), t).unlink).toHaveLength(0);
     }
@@ -126,8 +127,8 @@ describe('resolveDrop — concepts', () => {
   });
 });
 
-describe('the badge rules (DR-S3 feeds on these)', () => {
-  it('planPair skips self-pairs and duplicates, asserts the rest', () => {
+describe('planPair and planCutPrecedes — the drop and the ledger chip', () => {
+  it('planPair skips self-pairs and duplicates, asserts the rest, retracts nothing', () => {
     const p = planPair(TRACK, [
       { srcId: 'a', dstId: 'a' },
       { srcId: 'a', dstId: 'b' }, // exists
@@ -137,21 +138,22 @@ describe('the badge rules (DR-S3 feeds on these)', () => {
     expect(p.unlink).toHaveLength(0);
   });
 
+  // Context-free fixture on purpose: real libraries hold global PRECEDES (see engine read
+  // ordersTrack), and a cut pinned to this track's context would miss them, retracting
+  // nothing while reporting success — the retraction must match the pair AS STORED.
+  const GLOBAL = { ...TRACK, precedes: [{ srcId: 'a', dstId: 'b' }, { srcId: 'b', dstId: 'c' }] };
+
   it('planCutPrecedes retracts the pair AS STORED, and no-ops when absent', () => {
-    // TRACK's pairs carry no trackContextId — they are context-free edges (most are:
-    // real libraries order tracks with global PRECEDES; see engine read ordersTrack).
-    // A cut pinned to this track's context would miss them, retracting nothing while
-    // reporting success — the retraction must match the pair AS STORED.
-    const cut = planCutPrecedes(TRACK, 'a', 'b');
+    const cut = planCutPrecedes(GLOBAL, 'a', 'b');
     expect(cut.unlink).toEqual([
       { srcType: 'source', srcId: 'a', type: 'PRECEDES', dstType: 'source', dstId: 'b' },
     ]);
     expect(cut.link).toHaveLength(0);
-    expect(isEmpty(planCutPrecedes(TRACK, 'b', 'a'))).toBe(true);
+    expect(isEmpty(planCutPrecedes(GLOBAL, 'b', 'a'))).toBe(true);
   });
 
   it('a pair stored BOTH context-free and in-context cuts as two shaped retractions', () => {
-    const twin = { ...TRACK, precedes: [...TRACK.precedes, { srcId: 'a', dstId: 'b', trackContextId: 'syl' }] };
+    const twin = { ...GLOBAL, precedes: [...GLOBAL.precedes, { srcId: 'a', dstId: 'b', trackContextId: 'syl' }] };
     const cut = planCutPrecedes(twin, 'a', 'b');
     expect(cut.unlink).toEqual([
       { srcType: 'source', srcId: 'a', type: 'PRECEDES', dstType: 'source', dstId: 'b' },
@@ -182,7 +184,7 @@ describe('every gesture is undoable as ONE thing', () => {
     ['between strip', drop(src('loose'), gap('a', 'b'))],
     ['join from a group', drop(src('outside', 'group'), gap('a', 'b'))],
     ['anchor to a concept', drop(src('a'), { kind: 'concept', id: 'cpt_x' })],
-    ['badge cut', planCutPrecedes(TRACK, 'a', 'b')],
+    ['ledger cut', planCutPrecedes(TRACK, 'a', 'b')],
   ];
   for (const [name, plan] of gestures) {
     it(`${name}: the inverse retracts everything it asserted, and vice versa`, () => {

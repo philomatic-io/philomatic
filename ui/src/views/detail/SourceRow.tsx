@@ -62,11 +62,10 @@ export function SourceRow({
   /** Drop wiring: `kind` = what's in flight; chips take SOURCE drags (anchor the
    *  dragged source to that concept), the row takes CONCEPT drags (tag this source). */
   dropTargets?: { kind?: 'source' | 'concept'; onConcept: (conceptId: string) => void; onRow: () => void };
-  /** The relation marks: each of this row's READS-BEFORE
-   *  relations as `↓②` in the gutter under the row's own number — one mark per edge, on the
-   *  predecessor only, aligned with the circles it references. × (hover) cuts that relation.
-   *  Edit mode only (passed only there). */
-  orderBadges?: { key: string; n?: number; title: string; onCut: () => void }[];
+  /** The row's ORDER LEDGER, shown on hover in edit mode: one chip per relation touching it —
+   *  `↑n` reads after step n, `↓n` reads before step n — each with a × that cuts exactly that
+   *  relation. Reading the order is the drag's job; this is for seeing and pruning it. */
+  orderBadges?: { key: string; dir: 'after' | 'before'; n?: number; title: string; onCut: () => void }[];
 }) {
   const editing = drag !== undefined;
   // The cursor carries the source's FILLED modality icon at document-ghost size (14) — an offscreen proxy the browser snapshots on dragstart; the translucent
@@ -184,17 +183,15 @@ export function SourceRow({
                 <span style={{ color: 'var(--k-snippet)' }}><Icon name="snippet" size={13} /></span> {snippets}
               </span>
             )}
-            {/* The ORDER chips ride the same line, pushed to the far right:
-                ↓2 = this reads before step 2; × (hover) cuts that relation. */}
             {orderBadges !== undefined && orderBadges.length > 0 && (
               <span className="order-chips">
                 {orderBadges.map((b) => (
                   <span
                     key={b.key}
-                    className="gut-rel"
-                    title={`reads before “${b.title}”${b.n === undefined ? ' (not on this track any more)' : ''} — × removes this relation`}
+                    className={`gut-rel ${b.dir}`}
+                    title={`reads ${b.dir} “${b.title}”${b.n === undefined ? ' (not on this track any more)' : ''} — × removes this relation`}
                   >
-                    <span className="gut-arrow">↓</span>
+                    <span className="gut-arrow">{b.dir === 'after' ? '↑' : '↓'}</span>
                     <span className="gut-n">{b.n ?? '·'}</span>
                     <button
                       className="gut-x"
