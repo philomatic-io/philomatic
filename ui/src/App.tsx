@@ -662,13 +662,19 @@ export function App() {
             host. */}
         {(() => {
           const lib = libraryLabel(currentBackend(), identity);
+          // A hosted library's badge names the registry it lives on — and goes there. The
+          // browser badge has nowhere to go but the storage choice.
+          const registryHome = currentBackend() !== 'browser' ? identity?.registry : undefined;
           return (
             <>
               <button
                 type="button"
                 className={currentBackend() === 'browser' ? 'lib-badge local' : 'lib-badge hosted'}
-                title={`${lib.title} — click to change where your data lives`}
-                onClick={() => setSettingsOpen(true)}
+                title={registryHome !== undefined ? `${lib.title} — open the registry` : `${lib.title} — click to change where your data lives`}
+                onClick={() => {
+                  if (registryHome !== undefined) window.location.href = registryHome;
+                  else setSettingsOpen(true);
+                }}
               >
                 {currentBackend() === 'browser' ? '◐ ' : '● '}
                 {lib.text}

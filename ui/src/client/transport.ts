@@ -108,6 +108,9 @@ export interface EngineClient {
   /** The local publication's PUBLISHED identity + hash — trackId differs from the local id when
    *  the track is published AS its own version (fork identity). */
   publicationMeta(ref: string): Promise<{ contentHash: string; trackId: string; title: string } | undefined>;
+  /** The local publication BUNDLE as it would be pushed — the publish box diffs it against the
+   *  registry's copy. Undefined when not published. */
+  publication(ref: string): Promise<unknown | undefined>;
   /** Pull upstream changes into a fork: additive, base-aware; returns the summary. */
   pullFork(ref: string): Promise<{ took: number; keptYours: number; upstreamDeleted: number; edgesAdded: number; trackId: string }>;
   /** Un-assert a structural edge by full coordinates (interim deletion; undo = re-import). */
@@ -220,6 +223,13 @@ export function httpClient(base = '', token = ''): EngineClient {
     publicationMeta: async (ref) => {
       try {
         return await request<{ contentHash: string; trackId: string; title: string }>(`/publication?ref=${encodeURIComponent(ref)}&meta=1`);
+      } catch {
+        return undefined;
+      }
+    },
+    publication: async (ref) => {
+      try {
+        return await request<unknown>(`/publication?ref=${encodeURIComponent(ref)}`);
       } catch {
         return undefined;
       }

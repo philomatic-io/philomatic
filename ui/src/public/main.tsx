@@ -10,6 +10,7 @@ import '../styles.css';
 import './registry.css';
 import { RegistryPage, type RegistryData } from './RegistryPage';
 import { AccountControl } from '../components/AccountControl';
+import { MyLibraryLink } from '../components/MyLibraryLink';
 import type { HostedIdentity } from '../lib/hosted';
 
 const root = document.getElementById('root');
@@ -22,6 +23,10 @@ if (root !== null) {
   const registry = island('registry-data');
   if (registry !== undefined) createRoot(root).render(<RegistryPage data={JSON.parse(registry) as RegistryData} />);
 }
+
+// The way back to the workbench, where this origin serves one.
+const mylibRoot = document.getElementById('mylib-root');
+if (mylibRoot !== null) createRoot(mylibRoot).render(<MyLibraryLink />);
 
 // The account corner: the SAME React dropdown as every other surface, mounted over
 // the server's no-JS fallback — whose <details> toggle proved browser-dependent.

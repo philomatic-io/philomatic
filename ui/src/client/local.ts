@@ -246,6 +246,10 @@ export function localClient(
       const pub = (bundle as { publication: { contentHash: string; trackId: string; title: string } }).publication;
       return { contentHash: pub.contentHash, trackId: pub.trackId, title: pub.title };
     },
+    publication: async (ref) => {
+      const bundle = engine.publication(ref, { frameworks: await fwList() });
+      return bundle === null ? undefined : bundle;
+    },
     pushToRegistry: async (ref) => {
       const reg = await resolveRegistry();
       if (reg === undefined) throw blocked('publish');

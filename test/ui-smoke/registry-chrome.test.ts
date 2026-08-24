@@ -82,6 +82,9 @@ describe.skipIf(!uiSmokeReady())('no registry control renders in browser chrome'
     // mount fails HERE instead of in a real browser session.
     await page.goto(`${url}/`, { waitUntil: 'networkidle' });
     await page.waitForSelector('#acct-root .topbar-account', { timeout: 15000 });
+    // A registry running ALONE has no workbench to link to — no "My Library" that would 404.
+    await page.waitForTimeout(600);
+    expect(await page.locator('.reg-mylib').count()).toBe(0);
     const bar = (await page.locator('.reg-authbar').boundingBox())!;
     const av = (await page.locator('#acct-root .topbar-account').boundingBox())!;
     expect(av.x, 'avatar in the right half of the bar').toBeGreaterThan(bar.x + bar.width / 2);

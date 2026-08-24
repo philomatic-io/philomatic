@@ -2304,6 +2304,25 @@ textarea.detail-field {
   flex: none;
   color: var(--accent);
 }
+/* Back to your workbench, from a public page. */
+.reg-mylib {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  padding: 0.2rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.reg-mylib:hover {
+  border-color: var(--accent);
+}
+.reg-mylib svg {
+  color: var(--accent);
+}
 .pub-fork.top {
   margin-left: auto; /* the brand holds the left corner; fork + account hold the right */
   margin-right: 0;
@@ -2326,11 +2345,26 @@ textarea.detail-field {
 .pub-meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px 16px;
   color: var(--faint);
   font-size: 13px;
   padding-bottom: 20px;
   border-bottom: 1px solid var(--divider);
+}
+/* The count riding a toolbar button: Follow · 3, Fork · 1. */
+.pub-count {
+  display: inline-block;
+  margin-left: 0.45rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+.pub-owner strong {
+  color: var(--text);
+  font-weight: 500;
 }
 .pub-license {
   color: var(--accent-soft);
@@ -2510,6 +2544,24 @@ textarea.detail-field {
 }
 .publish-stop {
   color: var(--danger);
+}
+/* The push: lit when there is something to send, grey (and inert) when the registry is current. */
+.publish-push.ready {
+  border-color: color-mix(in srgb, var(--ok) 60%, transparent);
+  color: var(--ok);
+}
+.publish-push.ready:hover {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+.publish-push:disabled {
+  border-color: var(--line);
+  background: none;
+  color: var(--faint);
+  cursor: default;
+}
+.registry-row .publish-stop {
+  margin-left: auto;
 }
 .publish-go {
   color: var(--ok);
@@ -4716,17 +4768,22 @@ textarea.raw-edit:focus {
   padding-top: 0.6rem;
   border-top: 1px solid var(--divider);
 }
-.community-toggle {
+/* Public/private, one switch with its meaning beside it. */
+.vis-row {
   display: flex;
   align-items: flex-start;
-  gap: 0.5rem;
+  gap: 0.6rem;
   font-size: 0.82rem;
   color: var(--muted);
   margin: 0.3rem 0 0.6rem;
-  cursor: pointer;
+  line-height: 1.45;
 }
-.community-toggle input {
-  margin-top: 0.15rem;
+.vis-row .pm-switch {
+  margin-top: 1px;
+}
+.vis-text strong {
+  color: var(--text);
+  font-weight: 600;
 }
 .community-invite {
   display: flex;
@@ -4960,6 +5017,159 @@ a.pub-brand:hover {
 }
 .upstream-row a {
   color: var(--accent-soft);
+}
+.upstream-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+/* A change list: op glyph, kind icon, name — and what moved, for an edit. */
+.diff-rows {
+  list-style: none;
+  margin: 0.25rem 0 0.4rem;
+  padding: 0;
+  font-size: 0.82rem;
+}
+.diff-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  padding: 0.12rem 0;
+  color: var(--text);
+}
+.diff-op {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  align-self: center;
+}
+.diff-op.add {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+}
+.diff-op.remove {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+}
+.diff-op.edit {
+  color: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.diff-kind {
+  flex: none;
+  display: inline-flex;
+  align-self: center;
+}
+.diff-label {
+  min-width: 0;
+}
+.diff-row.remove .diff-label {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.diff-detail {
+  color: var(--muted);
+  font-style: normal;
+  font-size: 0.78rem;
+}
+.diff-row.stays {
+  color: var(--muted);
+}
+.diff-note {
+  margin-left: auto;
+  flex: none;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.diff-head {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin: 0.5rem 0 0.1rem;
+}
+
+/* What Propose would send, listed before the press — and what it cannot carry. */
+.propose-preview {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.propose-preview-head {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin: 0.3rem 0 0.25rem;
+}
+.propose-preview ul {
+  margin: 0 0 0.4rem;
+  padding-left: 1.1rem;
+}
+.propose-preview li {
+  margin: 0.15rem 0;
+  color: var(--text);
+}
+.propose-kind {
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin-right: 0.2rem;
+}
+.propose-preview li em {
+  color: var(--muted);
+  font-style: normal;
+}
+.propose-wont {
+  margin: 0.2rem 0 0;
+}
+.publishing-section {
+  margin-bottom: 1rem;
+}
+/* The header's openers for the publishing section — ghost buttons beside their pills. */
+.pub-head-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--accent-soft);
+  font: inherit;
+  font-size: 0.72rem;
+  padding: 3px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pub-head-btn:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.pub-head-btn.on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+/* Under the title: each standing chip with its act beside it. */
+.track-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 0.4rem;
+}
+.track-chip-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.fork-chip.gone {
+  color: var(--faint);
+  border-style: dashed;
+  cursor: default;
 }
 
 /* Follow, on the public track page. */
@@ -5231,27 +5441,66 @@ a.pub-brand:hover {
 }
 
 /* The publish-state chip: green current, amber ahead, red-ish behind. */
-.pubstate-chip {
+/* The status strip: pills with a dot for standing, ghost openers for the acts. */
+.status-pill {
   display: inline-flex;
   align-items: center;
-  font-size: 0.68rem;
-  letter-spacing: 0.02em;
-  padding: 0.1rem 0.5rem;
+  gap: 6px;
+  font: inherit;
+  font-size: 0.72rem;
+  padding: 3px 10px;
   border-radius: 999px;
-  border: 1px solid transparent;
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+  background: none;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+.status-pill.current {
+  border-color: color-mix(in srgb, var(--ok) 70%, transparent);
+  color: var(--ok);
+}
+.status-pill.ahead,
+.status-pill.behind {
+  border-color: color-mix(in srgb, var(--raised, #d7b26d) 70%, transparent);
+  color: var(--raised, #d7b26d);
+}
+.status-pill.on {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.status-pill:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.status-caret {
+  opacity: 0.7;
+}
+.count-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
   white-space: nowrap;
 }
-.pubstate-chip.current {
-  color: var(--k-concept);
-  border-color: color-mix(in srgb, var(--k-concept) 45%, transparent);
-}
-.pubstate-chip.ahead {
-  color: var(--raised, #d7b26d);
-  border-color: color-mix(in srgb, var(--raised, #d7b26d) 45%, transparent);
-}
-.pubstate-chip.behind {
-  color: var(--k-question);
-  border-color: color-mix(in srgb, var(--k-question) 45%, transparent);
+.strip-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--divider);
+  margin: 0 3px;
+  flex: none;
 }
 
 .cmember-x {
@@ -5631,6 +5880,9 @@ a.pub-brand:hover {
 /* The sliding framework switch: left = off, right = on, purple when on. */
 .fwed-switch {
   margin-left: auto;
+}
+.fwed-switch,
+.pm-switch {
   flex: none;
   width: 36px;
   height: 20px;
@@ -5641,7 +5893,8 @@ a.pub-brand:hover {
   cursor: pointer;
   padding: 0;
 }
-.fwed-switch .fwed-knob {
+.fwed-switch .fwed-knob,
+.pm-switch .pm-knob {
   position: absolute;
   top: 2px;
   left: 2px;
@@ -5651,15 +5904,18 @@ a.pub-brand:hover {
   background: var(--faint);
   transition: left 0.15s ease, background 0.15s ease;
 }
-.fwed-switch.on {
+.fwed-switch.on,
+.pm-switch.on {
   background: color-mix(in srgb, var(--accent) 35%, var(--bg));
   border-color: var(--accent);
 }
-.fwed-switch.on .fwed-knob {
+.fwed-switch.on .fwed-knob,
+.pm-switch.on .pm-knob {
   left: 18px;
   background: var(--accent-soft, #b5abfc);
 }
-.fwed-switch:disabled {
+.fwed-switch:disabled,
+.pm-switch:disabled {
   cursor: default;
   opacity: 0.8;
 }
@@ -5732,7 +5988,8 @@ a.pub-brand:hover {
 .settings-panel .pm-btn,
 .settings-panel .settings-choice,
 .fwed-token,
-.fwed-switch {
+.fwed-switch,
+.pm-switch {
   border-width: 1.5px;
   background-clip: padding-box;
 }

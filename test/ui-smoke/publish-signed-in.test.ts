@@ -97,8 +97,9 @@ describe.runIf(uiSmokeReady())('publishing while signed in', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.topbar', { timeout: 20000 });
     await page.locator('.item', { hasText: 'Set Theory' }).first().click();
+    await page.locator('.status-pill.sync').click();
     await expect.poll(async () => await page.locator('.needs-server-note').count(), { timeout: 15000 }).toBe(0);
-    expect(await page.locator('.publish-box').count(), 'publishing controls are shown').toBeGreaterThan(0);
+    await expect.poll(async () => await page.locator('.publish-box').count(), { timeout: 15000 }).toBeGreaterThan(0);
 
     // And the push actually lands, authenticated by the cookie this browser holds.
     const pushed = await page.evaluate(async () => {
@@ -138,8 +139,9 @@ describe.runIf(uiSmokeReady())('publishing while signed in', () => {
     await forkPage.reload({ waitUntil: 'domcontentloaded' });
     await forkPage.waitForSelector('.topbar', { timeout: 20000 });
     await forkPage.locator('.item', { hasText: 'Set Theory' }).first().click();
-    // ONE press: the fork is unpublished, so the confirm panel opens; Publish mints AND pushes.
-    await forkPage.locator('.link-btn', { hasText: 'Publish…' }).click();
+    // ONE press: the fork is unpublished, so opening the section IS the confirm panel; Publish
+    // mints AND pushes.
+    await forkPage.locator('.status-pill.sync').click();
     await forkPage.locator('.publish-go', { hasText: 'Publish' }).click();
     await expect.poll(async () => {
       const r = await fetch(`${url}/t/syl_set-theory.json`);
@@ -162,6 +164,7 @@ describe.runIf(uiSmokeReady())('publishing while signed in', () => {
     await anonPage.reload({ waitUntil: 'domcontentloaded' });
     await anonPage.waitForSelector('.topbar', { timeout: 20000 });
     await anonPage.locator('.item', { hasText: 'Anon Track' }).first().click();
+    await anonPage.locator('.status-pill.sync').click();
     await expect.poll(async () => await anonPage.locator('.publish-signedout').count(), { timeout: 15000 }).toBe(1);
     expect(await anonPage.locator('.publish-signedout').innerText()).toContain('Sign in to publish');
     expect(await anonPage.locator('.publish-go', { hasText: 'Publish' }).filter({ hasText: /^((?!Sign).)*$/ }).count(), 'no live Publish button').toBe(0);
@@ -231,7 +234,8 @@ describe.runIf(uiSmokeReady())('publishing while signed in', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.topbar', { timeout: 20000 });
     await page.locator('.item', { hasText: 'Live Track' }).first().click();
-    const go = page.locator('.publish-go');
+    await page.locator('.status-pill.sync').click();
+    const go = page.locator('.publish-push');
     await expect.poll(async () => await go.count(), { timeout: 15000 }).toBeGreaterThan(0);
     await go.first().click();
 
@@ -243,13 +247,16 @@ describe.runIf(uiSmokeReady())('publishing while signed in', () => {
 
     // The box knows the public copy is CURRENT — and knows when it stops being so
     // (a source added after publishing must not silently miss the registry).
-    await expect.poll(async () => await page.locator('.sync-state').innerText().catch(() => ''), { timeout: 15000 }).toContain('up to date');
+    await expect.poll(async () => await page.locator('.publish-push').getAttribute('data-sync').catch(() => ''), { timeout: 15000 }).toBe('current');
     await page.evaluate(async () => {
       await fetch('/app/ingest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: 'https://ex.com/late', title: 'Late Addition', track: 'Live Track' }) });
     });
-    await expect.poll(async () => await page.locator('.sync-state').innerText().catch(() => ''), { timeout: 15000 }).toContain('older version');
+    await expect.poll(async () => await page.locator('.publish-push').getAttribute('data-sync').catch(() => ''), { timeout: 15000 }).toBe('behind');
+    // …and the box SAYS what the press would send: the late source, as an add.
+    await expect.poll(async () => await page.locator('.publish-changes').innerText().catch(() => ''), { timeout: 15000 }).toContain('Late Addition');
+    expect(await page.locator('.publish-changes .diff-row.add').count()).toBe(1);
     // One press catches the registry up, and the bundle carries BOTH sources.
-    await page.locator('.publish-go', { hasText: /Publish the update/ }).click();
+    await page.locator('.publish-push', { hasText: /Publish the update/ }).click();
     await expect.poll(async () => {
       const r = await fetch(`${url}/t/syl_live-track.json`);
       if (!r.ok) return [];

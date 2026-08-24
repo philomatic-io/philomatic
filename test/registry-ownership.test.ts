@@ -162,6 +162,55 @@ describe('once a track is owned', () => {
     });
     expect(denied.status).toBe(403);
   });
+
+  it('the header tallies: a fork registers itself once per account, a follow counts one; both ride the meta probe and a republish', async () => {
+    const reg = await registry({ subject: 'sub-1', name: 'Bob' });
+    const b = bundle('Counted');
+    expect((await push(reg.url, b.body, { authorization: `Bearer ${reg.token}` })).status).toBe(200);
+    const trackId = Object.keys(readReg<Record<string, unknown>>(reg.dir, 'index.json'))[0]!;
+    const meta = async () => (await (await fetch(`${reg.url}/t/${trackId}.json?meta=1`)).json()) as { forks: number; followers: number };
+    expect(await meta()).toMatchObject({ forks: 0, followers: 0 });
+    // A read is a read. A fork COUNTS ITSELF — signed in, once per account however often it says so.
+    expect((await fetch(`${reg.url}/t/${trackId}.json`)).status).toBe(200);
+    expect((await meta()).forks).toBe(0);
+    expect((await fetch(`${reg.url}/t/${trackId}/forks`, { method: 'POST' })).status, 'anonymous has no one to be counted as').toBe(401);
+    const register = () => fetch(`${reg.url}/t/${trackId}/forks`, { method: 'POST', headers: { cookie: reg.cookie, 'sec-fetch-site': 'same-origin' } });
+    expect((await register()).status).toBe(200);
+    expect((await register()).status).toBe(200);
+    expect((await meta()).forks, 'one account, one fork').toBe(1);
+    // A follow counts one; the tallies survive the owner republishing.
+    expect((await fetch(`${reg.url}/t/${trackId}/follow`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: reg.cookie, 'sec-fetch-site': 'same-origin' }, body: JSON.stringify({ follow: true }) })).status).toBe(200);
+    expect(await meta()).toMatchObject({ forks: 1, followers: 1 });
+    expect((await push(reg.url, b.body, { authorization: `Bearer ${reg.token}` })).status).toBe(200);
+    expect(await meta()).toMatchObject({ forks: 1, followers: 1 });
+  });
+
+  it('a withdrawn track leaves a tombstone: gone to the public, owner on record, name reserved, republishable', async () => {
+    const reg = await registry({ subject: 'sub-1', name: 'Bob' });
+    const b = bundle('Withdrawn Later');
+    expect((await push(reg.url, b.body, { authorization: `Bearer ${reg.token}` })).status).toBe(200);
+    const trackId = Object.keys(readReg<Record<string, unknown>>(reg.dir, 'index.json'))[0]!;
+    const hash = (b.body as { publication: { contentHash: string } }).publication.contentHash;
+    const withdrawn = await fetch(`${reg.url}/unpublish`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${reg.token}` },
+      body: JSON.stringify({ trackId }),
+    });
+    expect(withdrawn.status).toBe(200);
+    // Gone from every public face…
+    expect((await (await fetch(`${reg.url}/index.json`)).json()).tracks).toEqual([]);
+    expect((await fetch(`${reg.url}/t/${trackId}`)).status).toBe(410);
+    expect((await fetch(`${reg.url}/t/${trackId}.json`)).status).toBe(410);
+    // …but the meta probe still says whose it was, and the archive still answers by version.
+    const meta = await fetch(`${reg.url}/t/${trackId}.json?meta=1`);
+    expect(meta.status).toBe(410);
+    expect(await meta.json()).toMatchObject({ trackId, gone: true, owner: expect.any(String) });
+    expect((await fetch(`${reg.url}/t/${trackId}.json?version=${hash}`)).status).toBe(200);
+    // The name stays the owner's: a republish by them revives it, listing and all.
+    expect((await push(reg.url, b.body, { authorization: `Bearer ${reg.token}` })).status).toBe(200);
+    expect((await fetch(`${reg.url}/t/${trackId}.json?meta=1`)).status).toBe(200);
+    expect((await (await fetch(`${reg.url}/index.json`)).json()).tracks).toHaveLength(1);
+  });
 });
 
 describe('a registry with no sign-in configured', () => {

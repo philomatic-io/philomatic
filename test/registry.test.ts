@@ -249,7 +249,8 @@ describe('track registry', () => {
     const { signature } = a.engine.authorSign(`unpublish:${trackId}:${contentHash}`);
     expect((await post(base, '/unpublish', { trackId, signature })).status).toBe(200);
     expect(((await (await fetch(`${base}/index.json`)).json()) as { tracks: unknown[] }).tracks).toHaveLength(0);
-    expect((await fetch(`${base}/t/${trackId}.json`)).status).toBe(404);
+    // Withdrawn, not vanished: a tombstone answers 410 (the name stays the owner's; the archive stays).
+    expect((await fetch(`${base}/t/${trackId}.json`)).status).toBe(410);
     a.engine.close();
   });
 

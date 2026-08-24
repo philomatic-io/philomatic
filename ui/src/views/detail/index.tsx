@@ -9,7 +9,7 @@ import { applyPlan, invert, isEmpty, merge, planAdd, planMove, planRemove, type 
 import { SnippetText } from '../../lib/snippet-md';
 import { nextMoves } from '../../lib/topics';
 import { CopySimple, Share, StarFour } from '@phosphor-icons/react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { AssembleResult, GraphEnvelope, QuestionView, Relation, Snapshot } from '../../client/types';
 import { shortAuthors } from '../../lib/items';
 import type { Item } from '../../lib/items';
@@ -29,8 +29,8 @@ import { TitleEditor } from './TitleEditor';
 import { AddToTrackRow } from './AddMemberRow';
 import { TrackBody } from './TrackBody';
 import { trackShows } from './TrackSection';
-import { TrackPublishing } from './TrackPublishing';
-import { PubStateChip } from '../../components/PubStateChip';
+import { TrackPublishing, type PublishingMode } from './TrackPublishing';
+import { TrackCounters, TrackStatusRow, useTrackStatus } from '../../components/TrackStatusStrip';
 import { EditModeCtx, PATH_EDGES, StagedBanner } from './shared';
 import { needsServer, unavailable } from '../../lib/capabilities';
 import { currentBackend } from '../../lib/backend-pref';
@@ -88,6 +88,16 @@ export function Detail({
   const [relations, setRelations] = useState<Relation[]>([]);
   // Per-RAIL edit mode: OFF = reading view; a just-created entity opens ON.
   const [editing, setEditing] = useState(false);
+  // The publishing section opens from the header and closes on a click outside it. Keyed by
+  // the entity it was opened on, so moving to another track never inherits an open section.
+  const [pubOpen, setPubOpen] = useState<{ id: string; mode: PublishingMode } | undefined>();
+  const pubMode = pubOpen?.id === item.id ? pubOpen.mode : undefined;
+  const closePub = useCallback(() => setPubOpen(undefined), []);
+  const togglePub = (mode: PublishingMode) => setPubOpen((cur) => (cur?.id === item.id && cur.mode === mode ? undefined : { id: item.id, mode }));
+  // The header's standing (one probe per selected track): the sync pill, the change count,
+  // the registry's fork and follow tallies.
+  const statusTrack = item.kind === 'track' ? snapshot.tracks.find((s) => s.id === item.id) : undefined;
+  const trackStatus = useTrackStatus(statusTrack?.id, statusTrack?.published !== undefined);
   useEffect(() => {
     if (editNew !== undefined && editNew === item.id) setEditing(true);
   }, [editNew, item.id]);
@@ -318,6 +328,7 @@ export function Detail({
           </span>
         )}
         <span className="kind-label">{item.kind}</span>
+        {track && <TrackCounters status={trackStatus} />}
         {source && (
           <button
             className={source.consumed ? 'read-toggle on' : 'read-toggle'}
@@ -394,7 +405,9 @@ export function Detail({
       ) : (
         <h2>{item.title}</h2>
       )}
-      {item.kind === 'track' && <PubStateChip trackId={item.id} />}
+      {/* The status row: where the library stands against the registry, with the publish
+          opener; a fork's lineage with the propose opener. Each standing beside its act. */}
+      {track && <TrackStatusRow status={trackStatus} {...(track.origin !== undefined ? { origin: track.origin } : {})} {...(pubMode !== undefined ? { open: pubMode } : {})} onToggle={togglePub} />}
       </div>
       {/* The kind meta reads UNDER the title — a track's counts and goal
           were introducing an entity the reader had not been told the name of yet. Sources show
@@ -428,6 +441,9 @@ export function Detail({
           snapshot={snapshot}
           conceptMembers={conceptMembers}
           projection={projection}
+          /* Directly under the track's identity (title, counts, goal), so the press and the
+             panel share a glance. */
+          afterGoal={pubMode !== undefined ? <TrackPublishing track={track} mode={pubMode} onClose={closePub} /> : undefined}
           sourceMeta={(sid) => {
             const snpIds = new Set(snapshot.snippets.filter((sn) => sn.sourceId === sid).map((sn) => sn.id));
             const openQuestions = questions.filter((q) => !q.answered && q.raisedBy.some((r) => (r.kind === 'source' && r.id === sid) || (r.kind === 'snippet' && snpIds.has(r.id)))).length;
@@ -507,8 +523,6 @@ export function Detail({
         addLabelByKind={snippet !== undefined ? { snippet: 'add snippet relation' } : undefined}
         bodyByKind={ownSnippets.length > 0 ? { snippet: <SourceSnippets snippets={ownSnippets} onNavigate={onNavigate} /> } : undefined}
       />
-
-      {track && <TrackPublishing track={track} />}
 
       {/* An action this engine cannot do says so BEFORE it is clicked: disabled,
           with the reason as its tooltip and a marker so it reads as a property of the engine
