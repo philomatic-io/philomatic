@@ -92,6 +92,10 @@ export interface CommunityState {
   /** FOLLOWERS: accounts watching this track, each with the version
    *  they last acknowledged — the inbox cursor. Never served publicly. */
   followers?: { accountId: string; sawHash: string }[];
+  /** FORKERS: accounts holding a fork of this track — registered by the fork itself, from its
+   *  own lineage, the first time its owner opens it (the registry cannot see a fork happen;
+   *  the fork can say so). One entry per account. Never served publicly; the count is. */
+  forkers?: { accountId: string; at: number }[];
 }
 
 export interface CommunityMember {
@@ -1123,6 +1127,31 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
     // version last acknowledged — which is the inbox cursor: /account/following answers "what
     // moved since you looked", and marking seen advances it. Store-and-forward, like the
     // mailbox: the registry never reaches into a graph.
+    // A fork REGISTERS itself: "I hold a fork of this" — from the fork's own lineage, sent by
+    // its header whenever it renders on this origin. Idempotent per account, so a fork opened
+    // a hundred times is one fork; a fork made before this existed counts itself on its next
+    // open. Signed-in only: an anonymous fork has no one to be counted as.
+    const forks = /^\/t\/([^/]+)\/forks$/.exec(path);
+    if (forks !== null && method === 'POST') {
+      const entry = index[forks[1]!];
+      const account = sessionAccount(req);
+      if (!live(entry)) {
+        sendJson(res, 404, { error: 'no such track' });
+        return;
+      }
+      if (account === undefined) {
+        sendJson(res, 401, { error: 'sign in to be counted' });
+        return;
+      }
+      const fc = (entry.community ??= {});
+      if (!(fc.forkers ?? []).some((f) => f.accountId === account.id)) {
+        fc.forkers = [...(fc.forkers ?? []), { accountId: account.id, at: now() }];
+        saveIndex();
+      }
+      sendJson(res, 200, { forks: fc.forkers!.length });
+      return;
+    }
+
     const follow = /^\/t\/([^/]+)\/follow$/.exec(path);
     if (follow !== null && method === 'POST') {
       const entry = index[follow[1]!];
@@ -1473,6 +1502,9 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
           title: e.title,
           contentHash: e.contentHash,
           updatedAt: e.updatedAt,
+          // The two tallies the track header wears — counts only, never who.
+          followers: (e.community?.followers ?? []).length,
+          forks: (e.community?.forkers ?? []).length,
           ...(e.author !== undefined ? { author: e.author } : {}),
           ...(ownerAccount !== undefined ? { owner: publicName(ownerAccount) } : {}),
         });
@@ -1506,7 +1538,16 @@ export function createRegistryServer(opts: RegistryOptions = {}): Server {
         res.end(raw);
         return;
       }
-      const hash = index[id!]!.contentHash;
+      // The page INLINES the built viewer, so the cache key carries the build too: a rebuilt
+      // ui/dist must not keep serving the page it inlined before (it did — every viewer change
+      // needed a registry restart to show on a public page).
+      let built = '';
+      try {
+        built = String(statSync(join(uiDist, 'index.html')).mtimeMs);
+      } catch {
+        /* no viewer built — the fallback page below needs no key */
+      }
+      const hash = `${index[id!]!.contentHash}@${built}`;
       let page = pageCache.get(hash);
       const cachedCsp = pageCspCache.get(hash);
       if (page === undefined) {

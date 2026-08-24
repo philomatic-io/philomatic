@@ -8,7 +8,7 @@ import { useAction, useEngine } from '../../engine-context';
 import { applyPlan, invert, isEmpty, merge, planAdd, planMove, planRemove, type Plan } from '../../lib/reorder';
 import { SnippetText } from '../../lib/snippet-md';
 import { nextMoves } from '../../lib/topics';
-import { CopySimple, PaperPlaneTilt, Share, StarFour, UploadSimple } from '@phosphor-icons/react';
+import { CopySimple, Share, StarFour } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { AssembleResult, GraphEnvelope, QuestionView, Relation, Snapshot } from '../../client/types';
 import { shortAuthors } from '../../lib/items';
@@ -30,8 +30,7 @@ import { AddToTrackRow } from './AddMemberRow';
 import { TrackBody } from './TrackBody';
 import { trackShows } from './TrackSection';
 import { TrackPublishing, type PublishingMode } from './TrackPublishing';
-import { PubStateChip } from '../../components/PubStateChip';
-import { ForkChip } from '../../components/ForkChip';
+import { TrackCounters, TrackStatusRow, useTrackStatus } from '../../components/TrackStatusStrip';
 import { EditModeCtx, PATH_EDGES, StagedBanner } from './shared';
 import { needsServer, unavailable } from '../../lib/capabilities';
 import { currentBackend } from '../../lib/backend-pref';
@@ -95,6 +94,10 @@ export function Detail({
   const pubMode = pubOpen?.id === item.id ? pubOpen.mode : undefined;
   const closePub = useCallback(() => setPubOpen(undefined), []);
   const togglePub = (mode: PublishingMode) => setPubOpen((cur) => (cur?.id === item.id && cur.mode === mode ? undefined : { id: item.id, mode }));
+  // The header's standing (one probe per selected track): the sync pill, the change count,
+  // the registry's fork and follow tallies.
+  const statusTrack = item.kind === 'track' ? snapshot.tracks.find((s) => s.id === item.id) : undefined;
+  const trackStatus = useTrackStatus(statusTrack?.id, statusTrack?.published !== undefined);
   useEffect(() => {
     if (editNew !== undefined && editNew === item.id) setEditing(true);
   }, [editNew, item.id]);
@@ -325,6 +328,7 @@ export function Detail({
           </span>
         )}
         <span className="kind-label">{item.kind}</span>
+        {track && <TrackCounters status={trackStatus} />}
         {source && (
           <button
             className={source.consumed ? 'read-toggle on' : 'read-toggle'}
@@ -401,35 +405,9 @@ export function Detail({
       ) : (
         <h2>{item.title}</h2>
       )}
-      {/* The track's two standings, each with its act beside it: the public copy (chip) and
-          publish; the lineage (chip) and propose. */}
-      {track && (
-        <div className="track-chips">
-          <span className="track-chip-pair">
-            <PubStateChip trackId={item.id} />
-            <button
-              className={pubMode === 'publish' ? 'pub-head-btn on' : 'pub-head-btn'}
-              title={track.published ? 'publishing — the public copy, the registry, the community' : 'publish this track'}
-              onClick={() => togglePub('publish')}
-            >
-              <UploadSimple size={11} /> publish
-            </button>
-          </span>
-          {track.origin !== undefined && (
-            <ForkChip key={track.id} origin={track.origin}>
-              {track.origin.url !== undefined && (
-                <button
-                  className={pubMode === 'propose' ? 'pub-head-btn on' : 'pub-head-btn'}
-                  title="pull what upstream changed, or propose your additions to its owner"
-                  onClick={() => togglePub('propose')}
-                >
-                  <PaperPlaneTilt size={11} /> propose
-                </button>
-              )}
-            </ForkChip>
-          )}
-        </div>
-      )}
+      {/* The status row: where the library stands against the registry, with the publish
+          opener; a fork's lineage with the propose opener. Each standing beside its act. */}
+      {track && <TrackStatusRow status={trackStatus} {...(track.origin !== undefined ? { origin: track.origin } : {})} {...(pubMode !== undefined ? { open: pubMode } : {})} onToggle={togglePub} />}
       </div>
       {/* The kind meta reads UNDER the title — a track's counts and goal
           were introducing an entity the reader had not been told the name of yet. Sources show

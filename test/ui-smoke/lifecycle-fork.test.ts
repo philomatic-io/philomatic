@@ -114,7 +114,7 @@ describe.runIf(uiSmokeReady())('lifecycle fork identity (T-S3)', () => {
     await page.locator('.item', { hasText: 'Logic 101' }).first().click();
     // Nothing of the publishing section shows until the header opens it.
     expect(await page.locator('.publishing-section').count()).toBe(0);
-    await page.locator('.pub-head-btn', { hasText: 'publish' }).click();
+    await page.locator('.status-pill.sync').click();
     const box = page.locator('.publishing-section .publish-box');
     await expect.poll(async () => await box.innerText().catch(() => ''), { timeout: 15000 }).toContain('belongs to someone else');
     expect(await box.innerText()).toContain('nothing of yours is on the registry');
@@ -126,9 +126,9 @@ describe.runIf(uiSmokeReady())('lifecycle fork identity (T-S3)', () => {
     // elsewhere in the rail leaves it be.
     await page.locator('h2', { hasText: 'Logic 101' }).click();
     expect(await page.locator('.publishing-section').count()).toBe(1);
-    await page.locator('.pub-head-btn', { hasText: 'publish' }).click();
+    await page.locator('.status-pill.sync').click();
     await expect.poll(async () => await page.locator('.publishing-section').count(), { timeout: 5000 }).toBe(0);
-    await page.locator('.pub-head-btn', { hasText: 'publish' }).click();
+    await page.locator('.status-pill.sync').click();
     await expect.poll(async () => await box.count(), { timeout: 15000 }).toBe(1);
 
     // Clearing the mark takes the lie back: the fork is unpublished again.
@@ -148,8 +148,10 @@ describe.runIf(uiSmokeReady())('lifecycle fork identity (T-S3)', () => {
     expect(own.bundle!.payload.sources.map((s) => s.title)).toContain('My Extra');
     const upstream = await registryEntryOf(stack, trackId);
     expect(upstream.meta?.contentHash).toBe(v1.publication.contentHash);
-    // And the box now speaks for a track that IS on the registry — its own.
+    // And the box now speaks for a track that IS on the registry — its own: the public link
+    // names the alias, never the track it was forked from.
     await expect.poll(async () => await page.locator('.publish-live').count(), { timeout: 15000 }).toBe(1);
+    await expect.poll(async () => await page.locator('.publish-actions a', { hasText: 'Open public page' }).getAttribute('href').catch(() => ''), { timeout: 15000 }).toContain('/t/syl_logic-101-my-version');
     await browser.close();
   }, 120000);
 

@@ -335,8 +335,13 @@ export function TrackPublishing({
   //   browser library — there is no server to serve one; the only public page is the registry's,
   //                     and only once pushed.
   const base = serverBase();
+  //   hosted library — the instance 302s every /t/* to the registry BY THE PATH IT WAS GIVEN,
+  //                    knowing no library; so the link must already name the PUBLISHED identity,
+  //                    or a track published as your own version links to the track it was
+  //                    forked from. Where the registry is this origin, the page is its.
   const selfUrl = `${base.startsWith('http') ? base : `${window.location.origin}${base}`}/t/${track.id}`;
-  const publicUrl = currentBackend() === 'browser' ? `${registryHere ?? window.location.origin}/t/${pubId ?? track.id}` : selfUrl;
+  const registryPage = registryHere !== null && registryHere !== undefined && (currentBackend() === 'browser' || registryHere === window.location.origin);
+  const publicUrl = registryPage ? `${registryHere}/t/${pubId ?? track.id}` : selfUrl;
   // The registry that served this page is the one to publish to; fill it in rather than making
   // someone type their own address back to themselves.
   useEffect(() => {
